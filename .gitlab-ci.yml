@@ -1,0 +1,22 @@
+# Runs on the GitLab VM (shell executor). Variables are set by the GitLab VM bootstrap.
+stages:
+  - build
+  - deploy
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+build:
+  stage: build
+  script:
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" .
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+
+deploy:
+  stage: deploy
+  script:
+    - chmod 600 "$DEPLOY_SSH_KEY"
+    - ssh -i "$DEPLOY_SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null deploy@$DEPLOY_HOST "sudo /usr/local/bin/deploy-app $CI_COMMIT_SHORT_SHA"

@@ -1,0 +1,14 @@
+project_id = "my-gcp-project"
+
+db_password = "change-me"
+app_secret  = "change-me-to-a-long-random-string-32-chars"
+
+gitlab_root_password = "change-me-Strong-1"
+team_emails          = ["teammate1@gmail.com", "teammate2@gmail.com"]
+
+dockerhub_user  = "my-dockerhub-user"
+dockerhub_token = "dckr_pat_..."
+
+# Optional, enables AI features. Anthropic is used if both are set.
+anthropic_api_key = ""
+gemini_api_key    = ""
