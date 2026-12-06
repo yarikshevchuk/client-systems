@@ -35,6 +35,7 @@ module "app_server" {
   image             = var.image
   disk_size         = var.app_disk_size
   subnet_id         = module.network.private_subnet_id
+  private_ip        = var.app_private_ip
   image_name        = "${var.dockerhub_user}/${var.name}"
   backup_bucket     = module.backups.bucket_name
   deploy_public_key = tls_private_key.deploy.public_key_openssh

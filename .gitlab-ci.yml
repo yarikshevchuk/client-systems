@@ -11,7 +11,8 @@ build:
   stage: build
   script:
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
-    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" .
+    # Host network: Docker's bridge MTU (1500) doesn't match the GCP VPC (1460) and downloads hang
+    - docker build --network host -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" .
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 

@@ -51,6 +51,12 @@ variable "lb_disk_size" {
   default     = 12
 }
 
+variable "app_private_ip" {
+  description = "App VM private IP (inside private_cidr)"
+  type        = string
+  default     = "10.0.2.2"
+}
+
 variable "app_machine_type" {
   description = "App instance type"
   type        = string

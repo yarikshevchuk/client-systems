@@ -52,6 +52,7 @@ Repo root: `Dockerfile` (one image: built frontend served by nginx, FastAPI behi
 | Type | e2-micro (Always Free) | e2-medium | e2-standard-2 (GitLab needs 8 GB RAM) |
 | Root disk | 12 GB `pd-standard` | 30 GB (DB and uploads live here) | 40 GB |
 | Service account | – | `vns-app` (backup bucket only) | – |
+| Private IP | ephemeral | static `10.0.2.2` | ephemeral |
 
 All VMs use Debian 12 and run in `us-central1-a`. The LB (one e2-micro, standard disk under 30 GB) is covered by the Always Free tier. The other VMs are paid from credits.
 
@@ -142,6 +143,7 @@ Then open http://localhost:8080 and sign in as `root` with `gitlab_root_password
 | `region` / `zone` | `us-central1` / `-a` | Location (Always Free e2-micro needs us-west1, us-central1 or us-east1) |
 | `name` | `vns` | Resource prefix, GitLab project and image name |
 | `lb_machine_type` / `lb_disk_size` | `e2-micro` / `12` | Load balancer |
+| `app_private_ip` | `10.0.2.2` | App VM's static private IP, so replacing it doesn't force the LB and GitLab VMs to be recreated |
 | `app_machine_type` / `app_disk_size` | `e2-medium` / `30` | App VM |
 | `gitlab_machine_type` / `gitlab_disk_size` | `e2-standard-2` / `40` | GitLab VM |
 | `team_emails` | `[]` | Google accounts allowed into GitLab over IAP |

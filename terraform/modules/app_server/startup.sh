@@ -53,6 +53,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+# Match the GCP VPC MTU, otherwise outbound HTTPS from containers can hang
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1460"
 CONF
 
 cat > app.env <<'CONF'
