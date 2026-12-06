@@ -27,21 +27,24 @@ apt-get update
 apt-get install -y docker-ce docker-ce-cli containerd.io
 systemctl enable --now docker
 
-# GitLab CE
+# GitLab CE; puma moves off 8080, which GitLab's nginx uses
+mkdir -p /etc/gitlab
+cat > /etc/gitlab/gitlab.rb <<CONF
+external_url '$URL'
+puma['port'] = 8081
+CONF
 curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh | bash
-EXTERNAL_URL=$URL GITLAB_ROOT_PASSWORD='${root_password}' apt-get install -y gitlab-ce
+GITLAB_ROOT_PASSWORD='${root_password}' apt-get install -y gitlab-ce
 until curl -sf $URL/users/sign_in > /dev/null; do sleep 10; done
 
 # API token for root
 TOKEN=$(openssl rand -hex 20)
-cat > /root/token.rb <<RUBY
+gitlab-rails runner "
 token = User.find_by_username('root').personal_access_tokens.new(name: 'bootstrap', scopes: ['api', 'write_repository', 'create_runner'], expires_at: 365.days.from_now)
 token.organization = Organizations::Organization.first if token.respond_to?(:organization=)
 token.set_token('$TOKEN')
 token.save!
-RUBY
-gitlab-rails runner /root/token.rb
-rm /root/token.rb
+"
 echo $TOKEN > /root/.gitlab-token
 chmod 600 /root/.gitlab-token
 AUTH="PRIVATE-TOKEN: $TOKEN"
