@@ -8,6 +8,7 @@ resource "google_compute_instance" "lb" {
     initialize_params {
       image = var.image
       size  = var.root_disk_size
+      type  = "pd-standard" # free tier covers standard disk only
     }
   }
 

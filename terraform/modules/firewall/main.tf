@@ -11,14 +11,27 @@ resource "google_compute_firewall" "web_to_lb" {
 }
 
 resource "google_compute_firewall" "lb_to_app" {
-  name          = "${var.name}-allow-lb-to-app"
-  network       = var.vpc_name
-  source_ranges = [var.public_cidr]
-  target_tags   = ["app"]
+  name        = "${var.name}-allow-lb-to-app"
+  network     = var.vpc_name
+  source_tags = ["lb"]
+  target_tags = ["app"]
 
   allow {
     protocol = "tcp"
     ports    = ["80"]
+  }
+}
+
+# Pipeline deploys over SSH
+resource "google_compute_firewall" "gitlab_to_app" {
+  name        = "${var.name}-allow-gitlab-to-app"
+  network     = var.vpc_name
+  source_tags = ["gitlab"]
+  target_tags = ["app"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["22"]
   }
 }
 

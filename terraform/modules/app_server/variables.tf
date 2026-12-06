@@ -18,13 +18,8 @@ variable "image" {
   type        = string
 }
 
-variable "root_disk_size" {
-  description = "Root disk size, GB"
-  type        = number
-}
-
-variable "data_disk_size" {
-  description = "Data disk size, GB"
+variable "disk_size" {
+  description = "Root disk size, GB (holds DB data)"
   type        = number
 }
 
@@ -33,8 +28,18 @@ variable "subnet_id" {
   type        = string
 }
 
-variable "repo_url" {
-  description = "Application git repository"
+variable "image_name" {
+  description = "Docker Hub image, e.g. user/vns"
+  type        = string
+}
+
+variable "backup_bucket" {
+  description = "Bucket for DB backups"
+  type        = string
+}
+
+variable "deploy_public_key" {
+  description = "SSH key the pipeline deploys with"
   type        = string
 }
 
@@ -53,13 +58,11 @@ variable "app_secret" {
 variable "anthropic_api_key" {
   description = "Anthropic API key (optional)"
   type        = string
-  default     = ""
   sensitive   = true
 }
 
 variable "gemini_api_key" {
   description = "Gemini API key (optional)"
   type        = string
-  default     = ""
   sensitive   = true
 }
