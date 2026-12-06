@@ -28,6 +28,11 @@ variable "subnet_id" {
   type        = string
 }
 
+variable "private_ip" {
+  description = "Static private IP in the private subnet"
+  type        = string
+}
+
 variable "image_name" {
   description = "Docker Hub image, e.g. user/vns"
   type        = string

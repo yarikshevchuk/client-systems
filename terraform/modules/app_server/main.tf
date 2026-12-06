@@ -9,6 +9,14 @@ resource "google_storage_bucket_iam_member" "backups" {
   member = "serviceAccount:${google_service_account.app.email}"
 }
 
+# Fixed private IP, so replacing the VM doesn't change the LB and GitLab configs
+resource "google_compute_address" "app" {
+  name         = "${var.name}-app-ip"
+  address_type = "INTERNAL"
+  subnetwork   = var.subnet_id
+  address      = var.private_ip
+}
+
 resource "google_compute_instance" "app" {
   name         = "${var.name}-app"
   machine_type = var.machine_type
@@ -24,6 +32,7 @@ resource "google_compute_instance" "app" {
 
   network_interface {
     subnetwork = var.subnet_id
+    network_ip = google_compute_address.app.address
   }
 
   service_account {
