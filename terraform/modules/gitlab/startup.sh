@@ -4,6 +4,15 @@ set -e
 # Everything below runs once, on first boot
 [ -f /root/.bootstrap-done ] && exit 0
 
+# GitLab's service starts only after boot finishes, and boot waits for this script,
+# so the setup runs as a separate unit: journalctl -u gitlab-bootstrap
+if [ -z "$DETACHED" ]; then
+  curl -sf -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/attributes/startup-script > /root/bootstrap.sh
+  chmod 700 /root/bootstrap.sh
+  systemd-run --unit=gitlab-bootstrap --setenv=DETACHED=1 /bin/bash /root/bootstrap.sh
+  exit 0
+fi
+
 URL=http://localhost:8080
 API=$URL/api/v4
 

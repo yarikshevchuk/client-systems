@@ -76,7 +76,7 @@ All VMs use Debian 12 and run in `us-central1-a`. The LB (one e2-micro, standard
 - Installs `/usr/local/bin/deploy-app <tag>` (pull + restart) and `/usr/local/bin/backup-db`.
 - Starts Postgres, and the app if an image already exists on Docker Hub.
 
-**GitLab** (first boot only, about 15 min):
+**GitLab** (first boot only, about 15 min). GitLab's service starts only after boot finishes, so the startup script hands the setup to a separate `gitlab-bootstrap` unit and exits. Running it inside the startup script would deadlock.
 1. Installs Docker, GitLab CE (`http://localhost:8080`) and GitLab Runner.
 2. Creates a root API token (`/root/.gitlab-token`), the `vns` project and its CI/CD variables: `IMAGE`, `DOCKERHUB_USER`, `DOCKERHUB_TOKEN` (masked), `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (file).
 3. Registers an instance runner with the shell executor. `gitlab-runner` is in the `docker` group.
@@ -129,6 +129,7 @@ Then open http://localhost:8080 and sign in as `root` with `gitlab_root_password
 | Where | Command |
 |---|---|
 | any VM | `sudo journalctl -u google-startup-scripts` (startup log) |
+| GitLab | `sudo journalctl -u gitlab-bootstrap -f` (GitLab setup log), done when `/root/.bootstrap-done` exists |
 | GitLab | `sudo /usr/local/bin/sync-github` (sync now), `/var/log/sync-github.log` |
 | App | `sudo docker compose -f /opt/app/compose.yml ps`, `sudo deploy-app latest` |
 | App | `sudo backup-db` (backup now) |
