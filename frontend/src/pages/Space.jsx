@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, download, timeAgo } from '../api.js'
 import { useLive } from '../live.js'
-import { Avatar, Choice, Empty, Icon, Loading } from '../components/ui.jsx'
+import { Avatar, Choice, EditBox, Empty, Icon, Loading, MessageActions } from '../components/ui.jsx'
 import { t } from '../i18n.js'
 
 const COLUMNS = [['todo', t("Треба зробити")], ['doing', t("У роботі")], ['done', t("Готово")]]
@@ -95,13 +95,25 @@ function Files({ spaceId, files, user, reload }) {
   )
 }
 
-function Chat({ spaceId, messages, reload }) {
+function Chat({ spaceId, messages, user, canModerate, reload }) {
   const [text, setText] = useState('')
+  const [editing, setEditing] = useState(null)
 
   async function send(event) {
     event.preventDefault()
     await api(`/spaces/${spaceId}/messages`, { method: 'POST', body: { text } })
     setText('')
+    reload()
+  }
+
+  async function save(message, newText) {
+    await api(`/spaces/messages/${message.id}`, { method: 'PATCH', body: { text: newText } })
+    setEditing(null)
+    reload()
+  }
+
+  async function remove(message) {
+    await api(`/spaces/messages/${message.id}`, { method: 'DELETE' })
     reload()
   }
 
@@ -113,9 +125,15 @@ function Chat({ spaceId, messages, reload }) {
           <div key={message.id} className="msg">
             <Avatar name={message.author} />
             <div className="bubble">
-              <div className="head"><strong>{message.author}</strong><span>{timeAgo(message.created_at)}</span></div>
-              <div className="body">{message.text}</div>
+              <div className="head"><strong>{message.author}</strong><span>{timeAgo(message.created_at)}{message.edited_at && ` · ${t("змінено")}`}</span></div>
+              {editing === message.id
+                ? <EditBox text={message.text} onSave={(newText) => save(message, newText)} onCancel={() => setEditing(null)} />
+                : <div className="body">{message.text}</div>}
             </div>
+            {editing !== message.id && (
+              <MessageActions onEdit={message.user_id === user.id ? () => setEditing(message.id) : null}
+                onDelete={message.user_id === user.id || canModerate ? () => remove(message) : null} />
+            )}
           </div>
         ))}
         <div ref={(end) => end?.scrollIntoView({ block: 'nearest' })} />
@@ -187,7 +205,7 @@ export default function Space({ user }) {
           {joined && (
             <>
               <Choice className="tabs" value={tab} onChange={setTab} options={[['chat', t("Чат")], ['tasks', `${t("Задачі")} (${tasks.length})`], ['files', `${t("Файли")} (${files.length})`]]} />
-              {tab === 'chat' && <Chat spaceId={space.id} messages={messages} reload={load} />}
+              {tab === 'chat' && <Chat spaceId={space.id} messages={messages} user={user} canModerate={owner || user.role === 'admin'} reload={load} />}
               {tab === 'tasks' && <Board spaceId={space.id} tasks={tasks} members={members} reload={load} />}
               {tab === 'files' && <Files spaceId={space.id} files={files} user={user} reload={load} />}
             </>

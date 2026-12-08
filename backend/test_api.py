@@ -226,6 +226,46 @@ def test_direct_messages(client):
     assert client.post(f"/api/dm/{olena_id}", headers=maryna, json={"text": " "}).status_code == 422
 
 
+def test_edit_and_delete_messages(client):
+    student = login(client, "andrii@vns.demo")
+    classmate = login(client, "ivan@vns.demo")
+    teacher = login(client, "olena@vns.demo")
+    student_id = get(client, student, "/api/me")["id"]
+    olena_id = next(c["id"] for c in get(client, student, "/api/contacts") if c["name"] == "Олена Коваленко")
+
+    sent = client.post(f"/api/dm/{olena_id}", headers=student, json={"text": "Typo here"}).json()
+    assert sent["edited_at"] is None
+    assert client.patch(f"/api/dm/messages/{sent['id']}", headers=teacher, json={"text": "hacked"}).status_code == 403
+    assert client.patch(f"/api/dm/messages/{sent['id']}", headers=student, json={"text": "  "}).status_code == 422
+    edited = client.patch(f"/api/dm/messages/{sent['id']}", headers=student, json={"text": "Fixed"}).json()
+    assert edited["text"] == "Fixed" and edited["edited_at"]
+    thread = get(client, teacher, f"/api/dm/{student_id}")["messages"]
+    assert next(m for m in thread if m["id"] == sent["id"])["text"] == "Fixed"
+    assert client.delete(f"/api/dm/messages/{sent['id']}", headers=teacher).status_code == 403
+    assert client.delete(f"/api/dm/messages/{sent['id']}", headers=student).status_code == 200
+    assert all(m["id"] != sent["id"] for m in get(client, teacher, f"/api/dm/{student_id}")["messages"])
+    assert client.patch(f"/api/dm/messages/{sent['id']}", headers=student, json={"text": "x"}).status_code == 404
+
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    post = client.post(f"/api/courses/{cid}/messages", headers=student, json={"channel": "general", "text": "Draft"}).json()
+    assert client.patch(f"/api/messages/{post['id']}", headers=teacher, json={"text": "x"}).status_code == 403
+    assert client.patch(f"/api/messages/{post['id']}", headers=student, json={"text": " "}).status_code == 422
+    assert client.patch(f"/api/messages/{post['id']}", headers=student, json={"text": "Final"}).json()["text"] == "Final"
+    row = next(m for m in get(client, classmate, f"/api/courses/{cid}/messages?channel=general") if m["id"] == post["id"])
+    assert row["text"] == "Final" and row["edited_at"]
+    assert client.delete(f"/api/messages/{post['id']}", headers=teacher).status_code == 200
+
+    space = client.post("/api/spaces", headers=student, json={"title": "Edit club", "topic": "", "description": ""}).json()
+    assert client.post(f"/api/spaces/{space['id']}/join", headers=classmate).status_code == 200
+    message = client.post(f"/api/spaces/{space['id']}/messages", headers=classmate, json={"text": "Helo"}).json()
+    assert client.patch(f"/api/spaces/messages/{message['id']}", headers=student, json={"text": "x"}).status_code == 403
+    edited = client.patch(f"/api/spaces/messages/{message['id']}", headers=classmate, json={"text": "Hello"}).json()
+    assert edited["text"] == "Hello" and edited["edited_at"] and edited["author"] == "Іван Петренко"
+    assert client.delete(f"/api/spaces/messages/{message['id']}", headers=login(client, "danylo@vns.demo")).status_code == 403
+    assert client.delete(f"/api/spaces/messages/{message['id']}", headers=student).status_code == 200
+    assert get(client, classmate, f"/api/spaces/{space['id']}")["messages"] == []
+
+
 def test_spaces(client):
     student = login(client, "andrii@vns.demo")
     outsider = login(client, "danylo@vns.demo")

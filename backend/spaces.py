@@ -34,6 +34,9 @@ class SpaceMessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=3000)
 
 
+SPACE_MESSAGE_SQL = "select m.id, m.space_id, m.user_id, m.text, m.created_at, m.edited_at, u.name as author from space_messages m "
+
+
 def get_space(space_id):
     space = db.one(
         "select s.*, u.name as owner, (select count(*) from space_members m where m.space_id = s.id) as members "
@@ -79,7 +82,7 @@ def space_detail(space_id: int, user=Depends(current_user)):
     messages = []
     if joined:
         messages = list(reversed(db.select(
-            "select m.id, m.space_id, m.user_id, m.text, m.created_at, u.name as author from space_messages m "
+            SPACE_MESSAGE_SQL +
             "join users u on u.id = m.user_id where m.space_id = %s order by m.id desc limit 200", (space_id,))))
     tasks, files = [], []
     if joined:
@@ -234,8 +237,44 @@ async def post_space_message(space_id: int, body: SpaceMessageIn, user=Depends(c
         "insert into space_messages (space_id, user_id, text, created_at) values (%s, %s, %s, %s)",
         (space_id, user["id"], text, datetime.now()))
     message = db.one(
-        "select m.id, m.space_id, m.user_id, m.text, m.created_at, u.name as author from space_messages m "
+        SPACE_MESSAGE_SQL +
         "join users u on u.id = m.user_id where m.id = %s", (message_id,))
     members = [row["user_id"] for row in db.select("select user_id from space_members where space_id = %s", (space_id,))]
     await hub.send(members, {"type": "space_message", "message": message})
     return message
+
+
+def space_message(message_id):
+    message = db.one("select * from space_messages where id = %s", (message_id,))
+    if not message:
+        raise HTTPException(404, "Повідомлення не знайдено")
+    return message
+
+
+async def space_changed(space_id):
+    members = [row["user_id"] for row in db.select("select user_id from space_members where space_id = %s", (space_id,))]
+    await hub.send(members, {"type": "space_message_changed", "space_id": space_id})
+
+
+@router.patch("/spaces/messages/{message_id}")
+async def edit_space_message(message_id: int, body: SpaceMessageIn, user=Depends(current_user)):
+    message = space_message(message_id)
+    if message["user_id"] != user["id"]:
+        raise HTTPException(403, "Редагувати можна лише власні повідомлення")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Повідомлення порожнє")
+    db.execute("update space_messages set text = %s, edited_at = %s where id = %s", (text, datetime.now(), message_id))
+    await space_changed(message["space_id"])
+    return db.one(SPACE_MESSAGE_SQL + "join users u on u.id = m.user_id where m.id = %s", (message_id,))
+
+
+@router.delete("/spaces/messages/{message_id}")
+async def delete_space_message(message_id: int, user=Depends(current_user)):
+    message = space_message(message_id)
+    space = get_space(message["space_id"])
+    if message["user_id"] != user["id"] and space["owner_id"] != user["id"] and user["role"] != "admin":
+        raise HTTPException(403, "Видалити повідомлення може автор або власник простору")
+    db.execute("delete from space_messages where id = %s", (message_id,))
+    await space_changed(message["space_id"])
+    return {"ok": True}

@@ -205,6 +205,9 @@ create table if not exists space_files (
 alter table messages drop constraint if exists messages_channel_check;
 alter table messages add column if not exists file_name text;
 alter table messages add column if not exists stored_name text;
+alter table messages add column if not exists edited_at timestamp;
+alter table direct_messages add column if not exists edited_at timestamp;
+alter table space_messages add column if not exists edited_at timestamp;
 alter table users add column if not exists ticket text;
 alter table materials add column if not exists ai_on boolean not null default true;
 create table if not exists ai_usage (

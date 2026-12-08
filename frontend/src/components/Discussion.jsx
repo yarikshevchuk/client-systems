@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, download, plural, timeAgo } from '../api.js'
 import { useLive } from '../live.js'
-import { Avatar, Choice, Empty, Icon, Loading } from './ui.jsx'
+import { Avatar, Choice, EditBox, Empty, Icon, Loading, MessageActions } from './ui.jsx'
 import { t } from '../i18n.js'
 
 function sendMessage(courseId, channel, text, file, parentId = null) {
@@ -40,17 +40,42 @@ function Composer({ placeholder, button = t("Надіслати"), onSend }) {
   )
 }
 
-function MessageBody({ message, children }) {
+// Edit (author only) and delete (author or teacher) for course messages
+function useMessageEditing({ user, canManage, reload }) {
+  const [editing, setEditing] = useState(null)
+
+  async function save(message, text) {
+    await api(`/messages/${message.id}`, { method: 'PATCH', body: { text } })
+    setEditing(null)
+    reload()
+  }
+
+  async function remove(message) {
+    await api(`/messages/${message.id}`, { method: 'DELETE' })
+    reload()
+  }
+
+  const editor = (message) => editing === message.id && (
+    <EditBox text={message.text} onSave={(text) => save(message, text)} onCancel={() => setEditing(null)} />
+  )
+  const actions = (message) => editing !== message.id && (
+    <MessageActions onEdit={message.user_id === user.id ? () => setEditing(message.id) : null}
+      onDelete={message.user_id === user.id || canManage ? () => remove(message) : null} />
+  )
+  return { editor, actions }
+}
+
+function MessageBody({ message, editor, children }) {
   return (
     <>
       <div className="head">
         <strong>{message.author}</strong>
         {message.role === 'teacher' && <span className="badge accent">{t("Викладач")}</span>}
-        <span>{timeAgo(message.created_at)}</span>
+        <span>{timeAgo(message.created_at)}{message.edited_at && ` · ${t("змінено")}`}</span>
         {message.accepted && <span className="badge ok"><Icon name="check" size={12} />{t("Прийнята відповідь")}</span>}
         {children}
       </div>
-      <div className="body">{message.text}</div>
+      {editor || <div className="body">{message.text}</div>}
       {message.file_name && (
         <button className="file-chip" onClick={() => download(`/messages/${message.id}/file`, message.file_name)}><Icon name="file" size={14} />{message.file_name}</button>
       )}
@@ -80,10 +105,7 @@ function Questions({ courseId, messages, user, canManage, reload }) {
     reload()
   }
 
-  const canDelete = (message) => message.user_id === user.id || canManage
-  const deleteButton = (message) => canDelete(message) && (
-    <button className="icon-btn" title={t("Видалити")} onClick={() => call(`/messages/${message.id}`, { method: 'DELETE' })}><Icon name="trash" size={15} /></button>
-  )
+  const { editor, actions } = useMessageEditing({ user, canManage, reload })
 
   return (
     <>
@@ -105,22 +127,22 @@ function Questions({ courseId, messages, user, canManage, reload }) {
           <div className="msg">
             <Avatar name={question.author} />
             <div className="grow">
-              <MessageBody message={question}>
+              <MessageBody message={question} editor={editor(question)}>
                 {question.resolved ? <span className="badge ok"><Icon name="check" size={12} />{t("Є відповідь")}</span> : <span className="badge warn">{t("Відкрите")}</span>}
               </MessageBody>
             </div>
-            {deleteButton(question)}
+            {actions(question)}
           </div>
           <div className="replies">
             {messages.filter((m) => m.parent_id === question.id).map((answer) => (
               <div className={answer.accepted ? 'msg reply accepted' : 'msg reply'} key={answer.id}>
                 <Avatar name={answer.author} size={30} />
-                <div className="grow"><MessageBody message={answer} /></div>
+                <div className="grow"><MessageBody message={answer} editor={editor(answer)} /></div>
                 <div className="row">
                   {(question.user_id === user.id || canManage) && (
                     <button className="btn ghost sm" onClick={() => call(`/messages/${answer.id}/accept`, { method: 'POST' })}>{answer.accepted ? t("Зняти позначку") : t("Прийняти")}</button>
                   )}
-                  {deleteButton(answer)}
+                  {actions(answer)}
                 </div>
               </div>
             ))}
@@ -140,10 +162,7 @@ function Chat({ courseId, channel, messages, user, canManage, reload }) {
     reload()
   }
 
-  async function remove(message) {
-    await api(`/messages/${message.id}`, { method: 'DELETE' })
-    reload()
-  }
+  const { editor, actions } = useMessageEditing({ user, canManage, reload })
 
   return (
     <div className="card">
@@ -153,8 +172,8 @@ function Chat({ courseId, channel, messages, user, canManage, reload }) {
         {messages.map((message) => (
           <div key={message.id} className="msg">
             <Avatar name={message.author} />
-            <div className="bubble"><MessageBody message={message} /></div>
-            {(message.user_id === user.id || canManage) && <button className="icon-btn" title={t("Видалити")} onClick={() => remove(message)}><Icon name="trash" size={15} /></button>}
+            <div className="bubble"><MessageBody message={message} editor={editor(message)} /></div>
+            {actions(message)}
           </div>
         ))}
         <div ref={(end) => end?.scrollIntoView({ block: 'nearest' })} />

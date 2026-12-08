@@ -766,3 +766,14 @@ input[type="file"]::file-selector-button {
 }
 
 .lang-btn { width: auto; padding: 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+
+/* Edit and delete for sent messages */
+.edit-box { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; max-width: 560px; }
+.edit-box .input { flex: 1; min-width: 0; }
+.msg-actions { display: inline-flex; align-self: center; }
+.msg-actions .icon-btn { width: 28px; height: 28px; }
+.bubble-row { align-items: center; gap: 4px; }
+@media (hover: hover) {
+  .msg-actions { opacity: 0; transition: opacity 0.15s; }
+  .msg:hover .msg-actions, .bubble-row:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
+}
