@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, roleName, timeAgo } from '../api.js'
 import { useLive } from '../live.js'
-import { Avatar, Empty, Icon, Loading, Modal } from '../components/ui.jsx'
+import { Avatar, EditBox, Empty, Icon, Loading, MessageActions, Modal } from '../components/ui.jsx'
 import { t } from '../i18n.js'
 
 function NewConversation({ onClose, onPick }) {
@@ -41,6 +41,7 @@ export default function Messages({ user, onRead }) {
   const [thread, setThread] = useState(null)
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(null)
 
   const loadConversations = () => api('/dm').then(setConversations)
 
@@ -59,13 +60,25 @@ export default function Messages({ user, onRead }) {
 
   useLive((event) => {
     if (event.type === 'dm' && event.message.sender_id === Number(otherId)) loadThread()
-    else if (event.type === 'dm') loadConversations()
+    else if (event.type === 'dm_changed' && event.user_id === Number(otherId)) loadThread()
+    else if (event.type === 'dm' || event.type === 'dm_changed') loadConversations()
   })
 
   async function send(event) {
     event.preventDefault()
     await api(`/dm/${otherId}`, { method: 'POST', body: { text } })
     setText('')
+    loadThread()
+  }
+
+  async function save(message, newText) {
+    await api(`/dm/messages/${message.id}`, { method: 'PATCH', body: { text: newText } })
+    setEditing(null)
+    loadThread()
+  }
+
+  async function remove(message) {
+    await api(`/dm/messages/${message.id}`, { method: 'DELETE' })
     loadThread()
   }
 
@@ -109,14 +122,25 @@ export default function Messages({ user, onRead }) {
               </div>
               <div className="chat tall">
                 {thread.messages.length === 0 && <Empty icon="chat">{t("Напишіть перше повідомлення.")}</Empty>}
-                {thread.messages.map((message) => (
-                  <div key={message.id} className={message.sender_id === user.id ? 'bubble-row mine' : 'bubble-row'}>
-                    <div className="dm-bubble">
-                      <div>{message.text}</div>
-                      <span className="small">{timeAgo(message.created_at)}</span>
+                {thread.messages.map((message) => {
+                  const mine = message.sender_id === user.id
+                  if (editing === message.id) {
+                    return (
+                      <div key={message.id} className="bubble-row mine">
+                        <EditBox text={message.text} onSave={(newText) => save(message, newText)} onCancel={() => setEditing(null)} />
+                      </div>
+                    )
+                  }
+                  return (
+                    <div key={message.id} className={mine ? 'bubble-row mine' : 'bubble-row'}>
+                      {mine && <MessageActions onEdit={() => setEditing(message.id)} onDelete={() => remove(message)} />}
+                      <div className="dm-bubble">
+                        <div>{message.text}</div>
+                        <span className="small">{timeAgo(message.created_at)}{message.edited_at && ` · ${t("змінено")}`}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
                 <div ref={(end) => end?.scrollIntoView({ block: 'nearest' })} />
               </div>
               <form className="composer" onSubmit={send}>

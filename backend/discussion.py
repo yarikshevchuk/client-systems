@@ -15,8 +15,13 @@ from submissions import save_upload
 router = APIRouter(prefix="/api")
 
 MESSAGE_SQL = (
-    "select m.id, m.course_id, m.channel, m.user_id, m.parent_id, m.text, m.accepted, m.resolved, m.created_at, m.file_name, "
+    "select m.id, m.course_id, m.channel, m.user_id, m.parent_id, m.text, m.accepted, m.resolved, m.created_at, m.edited_at, "
+    "m.file_name, "
     "u.name as author, u.role from messages m join users u on u.id = m.user_id")
+
+
+class MessageEdit(BaseModel):
+    text: str = Field(max_length=3000)
 
 
 class MessageIn(BaseModel):
@@ -131,6 +136,22 @@ async def accept_answer(message_id: int, user=Depends(current_user)):
                      f"/courses/{course['id']}?tab=discussion")
     await hub.send(member_ids(course), {"type": "message_changed", "course_id": course["id"]})
     return {"accepted": accepted}
+
+
+@router.patch("/messages/{message_id}")
+async def edit_message(message_id: int, body: MessageEdit, user=Depends(current_user)):
+    message = db.one("select * from messages where id = %s", (message_id,))
+    if not message:
+        raise HTTPException(404, "Повідомлення не знайдено")
+    course = get_course(message["course_id"], user)
+    if message["user_id"] != user["id"]:
+        raise HTTPException(403, "Редагувати можна лише власні повідомлення")
+    text = body.text.strip()
+    if not text and not message["stored_name"]:
+        raise HTTPException(422, "Повідомлення порожнє")
+    db.execute("update messages set text = %s, edited_at = %s where id = %s", (text, datetime.now(), message_id))
+    await hub.send(member_ids(course), {"type": "message_changed", "course_id": course["id"]})
+    return db.one(MESSAGE_SQL + " where m.id = %s", (message_id,))
 
 
 @router.delete("/messages/{message_id}")

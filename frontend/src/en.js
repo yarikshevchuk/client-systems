@@ -101,6 +101,8 @@ export default {
   "Матеріалів ще немає.": "No materials yet.",
   "до": "due",
   "Редагувати": "Edit",
+  "змінено": "edited",
+  "Видалити повідомлення?": "Delete this message?",
   "+ Додати матеріал у цю тему": "+ Add material to this topic",
   "+ Додати тему": "+ Add topic",
   "Надіслати": "Send",

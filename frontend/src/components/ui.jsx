@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from '../i18n.js'
 
 const ICONS = {
@@ -108,3 +108,32 @@ export function Empty({ icon, children }) {
 }
 
 export const Loading = () => <p className="muted">{t("Завантаження…")}</p>
+
+export function EditBox({ text, onSave, onCancel }) {
+  const [value, setValue] = useState(text)
+
+  function save(event) {
+    event.preventDefault()
+    if (value.trim() && value.trim() !== text) onSave(value.trim())
+    else onCancel()
+  }
+
+  return (
+    <form className="edit-box" onSubmit={save}>
+      <input className="input" value={value} autoFocus onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && onCancel()} />
+      <button type="button" className="btn ghost sm" onClick={onCancel}>{t("Скасувати")}</button>
+      <button type="submit" className="btn sm" disabled={!value.trim()}>{t("Зберегти")}</button>
+    </form>
+  )
+}
+
+export function MessageActions({ onEdit, onDelete }) {
+  if (!onEdit && !onDelete) return null
+  return (
+    <span className="msg-actions">
+      {onEdit && <button className="icon-btn" title={t("Редагувати")} onClick={onEdit}><Icon name="edit" size={15} /></button>}
+      {onDelete && <button className="icon-btn" title={t("Видалити")} onClick={() => confirm(t("Видалити повідомлення?")) && onDelete()}><Icon name="trash" size={15} /></button>}
+    </span>
+  )
+}
