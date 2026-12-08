@@ -3,13 +3,15 @@ import hmac
 import os
 import time
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 import db
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 
 SECRET = os.environ.get("APP_SECRET", "dev-secret-change-me-dev-secret-change-me")
 
@@ -28,8 +30,14 @@ def check_password(password, stored):
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
+def password_stamp(user):
+    # Змінюється разом із паролем, тож старі токени після зміни чи скидання пароля перестають діяти
+    return hmac.new(SECRET.encode(), user["password_hash"].encode(), hashlib.sha256).hexdigest()[:16]
+
+
 def make_token(user):
-    return jwt.encode({"sub": str(user["id"]), "exp": time.time() + 7 * 24 * 3600}, SECRET, algorithm="HS256")
+    return jwt.encode({"sub": str(user["id"]), "pwd": password_stamp(user), "exp": time.time() + 7 * 24 * 3600},
+                      SECRET, algorithm="HS256")
 
 
 def user_from_token(token):
@@ -37,7 +45,10 @@ def user_from_token(token):
         data = jwt.decode(token, SECRET, algorithms=["HS256"])
     except jwt.PyJWTError:
         return None
-    return db.one("select * from users where id = %s", (int(data["sub"]),))
+    user = db.one("select * from users where id = %s", (int(data["sub"]),))
+    if not user or data.get("pwd") != password_stamp(user):
+        return None
+    return user
 
 
 def public(user):
@@ -70,7 +81,7 @@ class LoginIn(BaseModel):
 
 
 class RegisterIn(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: Text = Field(min_length=2, max_length=100)
     email: str = Field(min_length=3, max_length=200)
     password: str = Field(min_length=4, max_length=100)
     role: Literal["student", "teacher"] = "student"
@@ -78,7 +89,7 @@ class RegisterIn(BaseModel):
 
 
 class ProfileIn(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: Text = Field(min_length=2, max_length=100)
     bio: str = Field(default="", max_length=500)
     grp: str = Field(default="", max_length=50)
 
@@ -93,6 +104,8 @@ def register(body: RegisterIn):
     email = body.email.strip().lower()
     if "@" not in email:
         raise HTTPException(422, "Введіть коректну електронну адресу")
+    if body.role != "student":
+        raise HTTPException(403, "Обліковий запис викладача створює адміністратор")
     if body.role == "student" and not body.grp.strip():
         raise HTTPException(422, "Студенти мають вказати групу")
     if db.one("select id from users where email = %s", (email,)):
@@ -134,4 +147,4 @@ def change_password(body: PasswordIn, user=Depends(current_user)):
     if not check_password(body.old, user["password_hash"]):
         raise HTTPException(400, "Поточний пароль неправильний")
     db.execute("update users set password_hash = %s where id = %s", (hash_password(body.new), user["id"]))
-    return {"ok": True}
+    return {"ok": True, "token": make_token(db.one("select * from users where id = %s", (user["id"],)))}

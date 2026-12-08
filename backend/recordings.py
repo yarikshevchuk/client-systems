@@ -47,7 +47,7 @@ async def create_recording(material_id: int, title: str = Form(default=""), dura
     material, course = get_material(material_id, user)
     if material["kind"] != "lecture":
         raise HTTPException(400, "Записи додаються до лекцій")
-    data = await audio.read()
+    data = await audio.read(MAX_AUDIO + 1)
     if not data:
         raise HTTPException(422, "Аудіо порожнє")
     if len(data) > MAX_AUDIO:

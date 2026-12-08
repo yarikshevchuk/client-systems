@@ -63,7 +63,7 @@ export function StudentGrades({ courseId, color }) {
           <div className="stat"><dt>{t("Максимум")}</dt><dd>{data.total_max}</dd></div>
         </dl>
       </div>
-      <Simulator data={data} />
+      {data.total_max > 0 && <Simulator data={data} />}
       <div className="card">
         <div className="table-wrap">
           <table>

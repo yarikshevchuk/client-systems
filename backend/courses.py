@@ -6,23 +6,23 @@ from pydantic import BaseModel, Field
 
 import db
 from access import can_manage, get_course, get_material, manage_course
-from auth import current_user, teacher_only
+from auth import Text, current_user, teacher_only
 
 router = APIRouter(prefix="/api")
 
 
 class CourseIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Text = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=1000)
-    grp: str = Field(min_length=1, max_length=50)
+    grp: Text = Field(min_length=1, max_length=50)
 
 
 class TopicIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Text = Field(min_length=1, max_length=200)
 
 
 class MaterialIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Text = Field(min_length=1, max_length=200)
     kind: Literal["lecture", "lab"]
     content: str = ""
     deadline: Optional[str] = None
@@ -53,12 +53,22 @@ def course_progress(student_id, course_id):
 
 
 def parse_deadline(kind, value):
-    if kind != "lab" or not value:
+    if kind != "lab":
         return None
+    if not value:
+        raise HTTPException(422, "Для лабораторної потрібен дедлайн")
     try:
         return datetime.fromisoformat(value)
     except ValueError:
         raise HTTPException(422, "Невірний формат дедлайну")
+
+
+def stored_files(condition, value):
+    materials = "select m.id from materials m join topics t on t.id = m.topic_id where " + condition
+    return db.select(
+        f"select stored_name from attachments where material_id in ({materials}) "
+        f"union all select stored_name from submissions where material_id in ({materials}) "
+        f"union all select stored_name from recordings where material_id in ({materials})", (value, value, value))
 
 
 @router.get("/courses")
@@ -108,7 +118,10 @@ def update_course(course_id: int, body: CourseIn, user=Depends(current_user)):
 @router.delete("/courses/{course_id}")
 def delete_course(course_id: int, user=Depends(current_user)):
     manage_course(course_id, user)
+    files = stored_files("t.course_id = %s", course_id) + db.select(
+        "select stored_name from messages where course_id = %s and stored_name is not null", (course_id,))
     db.execute("delete from courses where id = %s", (course_id,))
+    db.delete_files(files)
     return {"ok": True}
 
 
@@ -139,7 +152,9 @@ def update_topic(topic_id: int, body: TopicIn, user=Depends(current_user)):
 @router.delete("/topics/{topic_id}")
 def delete_topic(topic_id: int, user=Depends(current_user)):
     get_topic(topic_id, user)
+    files = stored_files("t.id = %s", topic_id)
     db.execute("delete from topics where id = %s", (topic_id,))
+    db.delete_files(files)
     return {"ok": True}
 
 
@@ -176,13 +191,16 @@ def update_material(material_id: int, body: MaterialIn, user=Depends(current_use
         "update materials set title = %s, kind = %s, content = %s, deadline = %s, max_points = %s, ai_on = %s where id = %s",
         (body.title.strip(), body.kind, body.content, parse_deadline(body.kind, body.deadline),
          body.max_points if is_lab else 0, body.ai_on, material_id))
+    db.execute("delete from ai_summaries where material_id = %s", (material_id,))
     return db.one("select * from materials where id = %s", (material_id,))
 
 
 @router.delete("/materials/{material_id}")
 def delete_material(material_id: int, user=Depends(current_user)):
     get_material(material_id, user, manage=True)
+    files = stored_files("m.id = %s", material_id)
     db.execute("delete from materials where id = %s", (material_id,))
+    db.delete_files(files)
     return {"ok": True}
 
 

@@ -74,16 +74,11 @@ export default function Login({ onLogin }) {
                   <span className="label">{t("Повне ім'я")}</span>
                   <input className="input" value={form.name} onChange={set('name')} placeholder={t("Андрій Мельник")} required />
                 </label>
-                <div className="field">
-                  <span className="label">{t("Я")}</span>
-                  <Choice value={form.role} onChange={(role) => setForm({ ...form, role })} options={[['student', t("студент")], ['teacher', t("викладач")]]} />
-                </div>
-                {form.role === 'student' && (
-                  <label className="field">
-                    <span className="label">{t("Група")}</span>
-                    <input className="input" value={form.grp} onChange={set('grp')} placeholder={t("КН-21")} required />
-                  </label>
-                )}
+                <label className="field">
+                  <span className="label">{t("Група")}</span>
+                  <input className="input" value={form.grp} onChange={set('grp')} placeholder={t("КН-21")} required />
+                </label>
+                <p className="muted small" style={{ margin: 0 }}>{t("Реєстрація відкрита для студентів. Обліковий запис викладача створює адміністратор.")}</p>
               </>
             )}
             <label className="field">

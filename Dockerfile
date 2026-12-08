@@ -6,7 +6,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends nginx && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
+# Дедлайни зберігаються як місцевий час, тож сервер має жити в тому ж поясі, що й університет
+ENV TZ=Europe/Kyiv PGTZ=Europe/Kyiv
+RUN apt-get update && apt-get install -y --no-install-recommends nginx tzdata && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
 WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

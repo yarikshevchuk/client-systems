@@ -245,6 +245,12 @@ def execute(sql, args=()):
         conn.execute(sql, args)
 
 
+def delete_files(rows):
+    for row in rows:
+        if row and row.get("stored_name"):
+            (UPLOADS / row["stored_name"]).unlink(missing_ok=True)
+
+
 def insert(sql, args=()):
     with connect() as conn:
         return conn.execute(sql + " returning id", args).fetchone()["id"]

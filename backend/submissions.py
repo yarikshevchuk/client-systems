@@ -1,10 +1,13 @@
+import io
 import re
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 import db
@@ -22,7 +25,9 @@ def safe_name(name):
 
 
 async def save_upload(file):
-    data = await file.read()
+    data = await file.read(MAX_UPLOAD + 1)
+    if not data:
+        raise HTTPException(422, "Файл порожній")
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "Файл більший за 20 МБ")
     stored = uuid.uuid4().hex
@@ -51,6 +56,7 @@ async def submit(material_id: int, comment: str = Form(default=""), file: Upload
         db.execute(
             "update submissions set filename = %s, stored_name = %s, comment = %s, submitted_at = %s where id = %s",
             (filename, stored, comment.strip(), now, existing["id"]))
+        db.delete_files([existing])
         submission_id = existing["id"]
     else:
         submission_id = db.insert(
@@ -137,3 +143,29 @@ def delete_attachment(attachment_id: int, user=Depends(current_user)):
     db.execute("delete from attachments where id = %s", (attachment_id,))
     (db.UPLOADS / attachment["stored_name"]).unlink(missing_ok=True)
     return {"ok": True}
+
+
+@router.get("/materials/{material_id}/submissions.zip")
+def submissions_zip(material_id: int, user=Depends(current_user)):
+    get_material(material_id, user, manage=True)
+    rows = db.select(
+        "select s.filename, s.stored_name, u.name from submissions s join users u on u.id = s.student_id "
+        "where s.material_id = %s order by u.name", (material_id,))
+    files = [(row, db.UPLOADS / row["stored_name"]) for row in rows]
+    files = [(row, path) for row, path in files if path.exists()]
+    if not files:
+        raise HTTPException(404, "Зданих робіт ще немає")
+    buffer = io.BytesIO()
+    used = set()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for row, path in files:
+            name = safe_name(f"{row['name']} - {row['filename']}")
+            stem, dot, ext = name.rpartition(".")
+            number = 1
+            while name in used:
+                number += 1
+                name = f"{stem} ({number}).{ext}" if dot else f"{ext} ({number})"
+            used.add(name)
+            archive.write(path, name)
+    return Response(buffer.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="lab-{material_id}.zip"'})

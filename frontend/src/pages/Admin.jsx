@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, saveCsv, timeAgo } from '../api.js'
 import { Avatar, Icon, Loading } from '../components/ui.jsx'
+import { Modal } from '../components/ui.jsx'
 import { t } from '../i18n.js'
 
 function RegistryImport({ onDone }) {
@@ -43,9 +44,34 @@ function RegistryImport({ onDone }) {
   )
 }
 
+function NewPassword({ result, onClose }) {
+  return (
+    <Modal title={t("Новий пароль")} onClose={onClose}>
+      <div className="stack">
+        <p>{result.name} · <span className="muted">{result.email}</span></p>
+        <input className="input" readOnly value={result.password} onFocus={(e) => e.target.select()} autoFocus />
+        <p className="muted small">{t("Пароль показується лише зараз. Передайте його користувачеві, старий пароль більше не діє.")}</p>
+        <div className="modal-foot">
+          <button type="button" className="btn" onClick={onClose}>{t("Готово")}</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function Admin({ user }) {
   const [stats, setStats] = useState(null)
   const [users, setUsers] = useState(null)
+  const [reset, setReset] = useState(null)
+
+  async function resetPassword(row) {
+    if (!confirm(t("Скинути пароль користувача «{name}»? Старий пароль перестане діяти.", { name: row.name }))) return
+    try {
+      setReset(await api(`/admin/users/${row.id}/password`, { method: 'POST' }))
+    } catch (err) {
+      alert(err.message)
+    }
+  }
 
   function load() {
     api('/admin/stats').then(setStats)
@@ -95,6 +121,7 @@ export default function Admin({ user }) {
                         <option value="admin">{t("Адмін")}</option>
                       </select>
                     )}
+                    {row.id !== user.id && <button className="link-btn small" onClick={() => resetPassword(row)}>{t("Скинути пароль")}</button>}
                   </td>
                 </tr>
               ))}
@@ -102,6 +129,7 @@ export default function Admin({ user }) {
           </table>
         </div>
       </div>
+      {reset && <NewPassword result={reset} onClose={() => setReset(null)} />}
     </>
   )
 }

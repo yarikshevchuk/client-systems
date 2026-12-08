@@ -13,7 +13,7 @@ def search(q: str = Query(default=""), user=Depends(current_user)):
     result = {"courses": [], "materials": [], "announcements": [], "messages": [], "spaces": [], "people": []}
     if len(q) < 2:
         return result
-    pattern = f"%{q}%"
+    pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     ids = course_ids(user)
     if ids:
         result["courses"] = db.select(

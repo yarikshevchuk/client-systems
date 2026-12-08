@@ -132,11 +132,13 @@ AI — помічник, а не спосіб списати. Тому прав�
 | Курси | `GET/POST courses`, `GET/PUT/DELETE courses/{id}`, `GET courses/{id}/people`, `grades`, `gradebook` |
 | Вміст | `POST courses/{id}/topics`, `PUT/DELETE topics/{id}`, `POST topics/{id}/move`, `POST topics/{id}/materials`, `GET/PUT/DELETE materials/{id}`, вкладення |
 | Здачі | `POST materials/{id}/submit`, `GET materials/{id}/submissions`, `PUT submissions/{id}/grade`, файли |
+| Здачі (доповнення) | `GET materials/{id}/submissions.zip` — усі роботи лабораторної одним архівом (викладач курсу, адмін) |
 | Спілкування | оголошення (`announcements`, `read`, `pin`, `readers`), канали (`channels`, `messages`, `accept`), `dm`, `contacts`, `notifications` |
 | Простори | `spaces`, `join` / `leave`, повідомлення, задачі (`space-tasks`), файли (`space-files`) |
 | Навчання | `materials/{id}/note`, `flashcards` (+ `review`), `calendar`, `calendar.ics`, `search`, записи лекцій |
 | AI | `courses/{id}/ai-settings`, `materials/{id}/summary`, `courses/{id}/ask`, `materials/{id}/flashcards/generate`, `courses/{id}/agent`, `ai/usage` |
 | Адмін | `admin/stats`, `admin/users`, `admin/import` |
+| Доповнення | `PUT announcements/{id}` — редагування оголошення; `POST admin/users/{id}/password` — новий пароль користувачу |
 | Реальний час | WebSocket `/ws?token=…` |
 
 ## 9. Тести
@@ -149,6 +151,14 @@ AI — помічник, а не спосіб списати. Тому прав�
 ```bash
 cd backend && .venv/bin/python -m pytest
 ```
+
+`backend/test_edge_cases.py` — крайні випадки (чужі й неіснуючі об'єкти, межі оцінок, ліміт файлу, небезпечні імена
+файлів, курс без лаб, дедлайн із часовим поясом тощо), тести доповнень і виправлених вад: назви з самих пробілів
+відхиляються, порожні файли не приймаються, лабораторна вимагає дедлайн, `%` і `_` у пошуку — звичайні символи,
+текст у `.ics` екранується, агент не бере текст лаби з вимкненим AI, порожній CSV в імпорті не валить сервер,
+чужий файл простору може видалити лише автор або власник, файли видаляються з диска разом із записами, самореєстрація викладача заборонена,
+старий токен не діє після зміни пароля, кеш AI-конспекту скидається після редагування лекції, видалення прийнятої
+відповіді знову відкриває питання.
 
 ## 10. Інше в цій папці
 

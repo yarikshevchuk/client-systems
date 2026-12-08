@@ -8,7 +8,7 @@ export function connectLive() {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
   const ws = new WebSocket(`${scheme}://${window.location.host}/ws?token=${getToken()}`)
   ws.onmessage = (message) => listeners.forEach((listener) => listener(JSON.parse(message.data)))
-  ws.onclose = () => setTimeout(() => socket === ws && connectLive(), 2000)
+  ws.onclose = (event) => setTimeout(() => socket === ws && event.code !== 1008 && connectLive(), 2000)
   socket = ws
 }
 

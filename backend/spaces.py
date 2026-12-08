@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import db
-from auth import current_user
+from auth import Text, current_user
 from live import hub
 from submissions import save_upload
 
@@ -15,13 +15,13 @@ router = APIRouter(prefix="/api")
 
 
 class SpaceIn(BaseModel):
-    title: str = Field(min_length=2, max_length=120)
+    title: Text = Field(min_length=2, max_length=120)
     topic: str = Field(default="", max_length=60)
     description: str = Field(default="", max_length=1000)
 
 
 class TaskIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Text = Field(min_length=1, max_length=200)
     assignee_id: Optional[int] = None
 
 
@@ -49,7 +49,7 @@ def is_member(space_id, user_id):
 
 @router.get("/spaces")
 def list_spaces(q: str = Query(default=""), user=Depends(current_user)):
-    pattern = f"%{q.strip()}%"
+    pattern = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = db.select(
         "select s.*, u.name as owner, (select count(*) from space_members m where m.space_id = s.id) as members, "
         "exists (select 1 from space_members m where m.space_id = s.id and m.user_id = %s) as joined "
@@ -172,7 +172,10 @@ def get_file(file_id: int, user=Depends(current_user)):
     if not row:
         raise HTTPException(404, "Файл не знайдено")
     require_member(row["space_id"], user)
-    return FileResponse(db.UPLOADS / row["stored_name"], filename=row["filename"])
+    path = db.UPLOADS / row["stored_name"]
+    if not path.exists():
+        raise HTTPException(404, "Файл не знайдено")
+    return FileResponse(path, filename=row["filename"])
 
 
 @router.delete("/space-files/{file_id}")
@@ -180,8 +183,12 @@ async def delete_file(file_id: int, user=Depends(current_user)):
     row = db.one("select * from space_files where id = %s", (file_id,))
     if not row:
         raise HTTPException(404, "Файл не знайдено")
+    space = get_space(row["space_id"])
     require_member(row["space_id"], user)
+    if row["user_id"] != user["id"] and space["owner_id"] != user["id"] and user["role"] != "admin":
+        raise HTTPException(403, "Видалити файл може його автор або власник простору")
     db.execute("delete from space_files where id = %s", (file_id,))
+    (db.UPLOADS / row["stored_name"]).unlink(missing_ok=True)
     await space_changed(row["space_id"])
     return {"ok": True}
 
@@ -200,6 +207,7 @@ def leave_space(space_id: int, user=Depends(current_user)):
     if space["owner_id"] == user["id"]:
         raise HTTPException(400, "Власник не може залишити простір. Видаліть його")
     db.execute("delete from space_members where space_id = %s and user_id = %s", (space_id, user["id"]))
+    db.execute("update space_tasks set assignee_id = null where space_id = %s and assignee_id = %s", (space_id, user["id"]))
     return {"joined": False}
 
 
@@ -208,7 +216,9 @@ def delete_space(space_id: int, user=Depends(current_user)):
     space = get_space(space_id)
     if space["owner_id"] != user["id"] and user["role"] != "admin":
         raise HTTPException(403, "Видалити простір може лише власник")
+    files = db.select("select stored_name from space_files where space_id = %s", (space_id,))
     db.execute("delete from spaces where id = %s", (space_id,))
+    db.delete_files(files)
     return {"ok": True}
 
 

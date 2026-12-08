@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 import db
 from access import get_course, manage_course, member_ids
-from auth import current_user
+from auth import Text, current_user
 from live import hub
 from notify import notify
 
@@ -13,8 +13,8 @@ router = APIRouter(prefix="/api")
 
 
 class AnnouncementIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    body: str = Field(min_length=1, max_length=5000)
+    title: Text = Field(min_length=1, max_length=200)
+    body: Text = Field(min_length=1, max_length=5000)
     pinned: bool = False
 
 
@@ -85,3 +85,15 @@ def readers(announcement_id: int, user=Depends(current_user)):
         "select u.id, u.name, r.read_at from users u "
         "left join announcement_reads r on r.user_id = u.id and r.announcement_id = %s "
         "where u.role = 'student' and u.grp = %s order by u.name", (announcement_id, course["grp"]))
+
+
+@router.put("/announcements/{announcement_id}")
+async def update_announcement(announcement_id: int, body: AnnouncementIn, user=Depends(current_user)):
+    _, course = get_announcement(announcement_id, user, manage=True)
+    title, text = body.title.strip(), body.body.strip()
+    if not title or not text:
+        raise HTTPException(422, "Заголовок і текст не можуть бути порожніми")
+    db.execute("update announcements set title = %s, body = %s, pinned = %s where id = %s",
+               (title, text, body.pinned, announcement_id))
+    await hub.send([uid for uid in member_ids(course) if uid != user["id"]], {"type": "announcement", "course_id": course["id"]})
+    return db.one("select * from announcements where id = %s", (announcement_id,))
