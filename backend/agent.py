@@ -77,7 +77,7 @@ def build_quiz(content, count=3):
 
 
 def pick_target(course_id, user, material, message):
-    if material:
+    if material and (material["kind"] != "lab" or material["ai_on"]):
         return material
     for source in ai.find_sources(course_id, message):
         if source["kind"] in ("lecture", "lab"):

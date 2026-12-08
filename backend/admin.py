@@ -47,7 +47,10 @@ def set_role(user_id: int, body: RoleIn, user=Depends(admin_only)):
 @router.post("/import")
 async def import_registry(file: UploadFile = File(...), user=Depends(admin_only)):
     text = (await file.read()).decode("utf-8-sig", errors="replace")
-    dialect = csv.Sniffer().sniff(text.splitlines()[0] if text.strip() else ",", delimiters=",;\t")
+    try:
+        dialect = csv.Sniffer().sniff(text.splitlines()[0] if text.strip() else ",", delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
     rows = list(csv.reader(io.StringIO(text), dialect))
     if rows and rows[0] and not rows[0][0].strip().isdigit():
         rows = rows[1:]
@@ -70,3 +73,15 @@ async def import_registry(file: UploadFile = File(...), user=Depends(admin_only)
             (name, email, hash_password(password), role, grp if role == "student" else "", ticket, datetime.now()))
         created.append({"ticket": ticket, "name": name, "group": grp, "role": role, "email": email, "password": password})
     return {"created": created, "skipped": skipped}
+
+
+@router.post("/users/{user_id}/password")
+def reset_password(user_id: int, user=Depends(admin_only)):
+    if user_id == user["id"]:
+        raise HTTPException(400, "Власний пароль змініть у профілі")
+    target = db.one("select id, name, email from users where id = %s", (user_id,))
+    if not target:
+        raise HTTPException(404, "Користувача не знайдено")
+    password = secrets.token_urlsafe(6)
+    db.execute("update users set password_hash = %s where id = %s", (hash_password(password), user_id))
+    return {**target, "password": password}

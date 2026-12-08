@@ -26,6 +26,10 @@ def events(user):
     return rows
 
 
+def ics_text(value):
+    return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
 @router.get("/calendar")
 def calendar(user=Depends(current_user)):
     return events(user)
@@ -37,7 +41,7 @@ def calendar_ics(user=Depends(current_user)):
     for row in events(user):
         start = row["deadline"].strftime("%Y%m%dT%H%M%S")
         lines += ["BEGIN:VEVENT", f"UID:lab-{row['id']}@vns", f"DTSTAMP:{datetime.now().strftime('%Y%m%dT%H%M%S')}",
-                  f"DTSTART:{start}", f"SUMMARY:{row['title']} ({row['course_title']})", "END:VEVENT"]
+                  f"DTSTART:{start}", f"SUMMARY:{ics_text(row['title'])} ({ics_text(row['course_title'])})", "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar",
                     headers={"Content-Disposition": 'attachment; filename="deadlines.ics"'})

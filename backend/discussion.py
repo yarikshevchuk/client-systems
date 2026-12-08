@@ -141,6 +141,11 @@ async def delete_message(message_id: int, user=Depends(current_user)):
     course = get_course(message["course_id"], user)
     if message["user_id"] != user["id"] and not can_manage(course, user):
         raise HTTPException(403, "Можна видаляти лише власні повідомлення")
+    files = db.select("select stored_name from messages where (id = %s or parent_id = %s) and stored_name is not null",
+                      (message_id, message_id))
     db.execute("delete from messages where id = %s", (message_id,))
+    if message["parent_id"] and message["accepted"]:
+        db.execute("update messages set resolved = false where id = %s", (message["parent_id"],))
+    db.delete_files(files)
     await hub.send(member_ids(course), {"type": "message_changed", "course_id": course["id"]})
     return {"ok": True}

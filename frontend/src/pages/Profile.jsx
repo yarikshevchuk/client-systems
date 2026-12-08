@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, roleName } from '../api.js'
+import { api, roleName, setToken } from '../api.js'
 import { Avatar } from '../components/ui.jsx'
 import { t } from '../i18n.js'
 
@@ -22,7 +22,8 @@ export default function Profile({ user, onChanged }) {
   async function changePassword(event) {
     event.preventDefault()
     try {
-      await api('/me/password', { method: 'PUT', body: password })
+      const result = await api('/me/password', { method: 'PUT', body: password })
+      setToken(result.token)
       setPassword({ old: '', new: '' })
       setPasswordMessage(t("Пароль змінено"))
     } catch (err) {

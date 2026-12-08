@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 import db
 from access import get_material
-from auth import current_user
+from auth import Text, current_user
 
 router = APIRouter(prefix="/api")
 
@@ -18,8 +18,8 @@ class NoteIn(BaseModel):
 
 class CardIn(BaseModel):
     material_id: int | None = None
-    front: str = Field(min_length=1, max_length=1000)
-    back: str = Field(min_length=1, max_length=1000)
+    front: Text = Field(min_length=1, max_length=1000)
+    back: Text = Field(min_length=1, max_length=1000)
 
 
 class ReviewIn(BaseModel):

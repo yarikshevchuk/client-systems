@@ -161,6 +161,7 @@ function Submissions({ material }) {
         <span className="icon-wrap"><Icon name="users" size={16} /></span>
         <h2>{t("Здані роботи")}</h2>
         <span className="badge">{rows.filter((row) => row.submission_id).length} / {rows.length}</span>
+        {rows.some((row) => row.submission_id) && <button className="btn secondary sm push" onClick={() => download(`/materials/${material.id}/submissions.zip`, `${material.title}.zip`)}><Icon name="download" size={14} />{t("Усі роботи (ZIP)")}</button>}
       </div>
       <div className="table-wrap">
         <table>

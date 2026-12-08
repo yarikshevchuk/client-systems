@@ -38,6 +38,46 @@ function NewAnnouncement({ courseId, onSaved, onClose }) {
   )
 }
 
+function EditAnnouncement({ item, onSaved, onClose }) {
+  const [form, setForm] = useState({ title: item.title, body: item.body, pinned: item.pinned })
+  const [error, setError] = useState('')
+
+  async function save(event) {
+    event.preventDefault()
+    try {
+      await api(`/announcements/${item.id}`, { method: 'PUT', body: form })
+      onSaved()
+      onClose()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <Modal title={t("Редагувати оголошення")} onClose={onClose}>
+      <form onSubmit={save} className="stack">
+        <label className="field">
+          <span className="label">{t("Заголовок")}</span>
+          <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus required />
+        </label>
+        <label className="field">
+          <span className="label">{t("Повідомлення")}</span>
+          <textarea className="textarea" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} required />
+        </label>
+        <label className="row">
+          <input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} />
+          {t("Закріпити вгорі")}
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="modal-foot">
+          <button type="button" className="btn secondary" onClick={onClose}>{t("Скасувати")}</button>
+          <button type="submit" className="btn">{t("Зберегти")}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 function Readers({ announcement, onClose }) {
   const [rows, setRows] = useState(null)
 
@@ -62,6 +102,7 @@ export default function Announcements({ courseId, canManage }) {
   const [items, setItems] = useState(null)
   const [adding, setAdding] = useState(false)
   const [readers, setReaders] = useState(null)
+  const [editing, setEditing] = useState(null)
 
   const load = () => api(`/courses/${courseId}/announcements`).then(setItems)
   useEffect(() => { load() }, [courseId])
@@ -99,6 +140,7 @@ export default function Announcements({ courseId, canManage }) {
             {canManage && (
               <div className="row-actions">
                 <button className="icon-btn" title={item.pinned ? t("Відкріпити") : t("Закріпити вгорі")} onClick={() => call(`/announcements/${item.id}/pin`, { method: 'POST' })}><Icon name="pin" size={16} /></button>
+                <button className="icon-btn" title={t("Редагувати")} onClick={() => setEditing(item)}><Icon name="edit" size={16} /></button>
                 <button className="icon-btn" title={t("Видалити")} onClick={() => remove(item)}><Icon name="trash" size={16} /></button>
               </div>
             )}
@@ -114,6 +156,7 @@ export default function Announcements({ courseId, canManage }) {
       ))}
       {adding && <NewAnnouncement courseId={courseId} onSaved={load} onClose={() => setAdding(false)} />}
       {readers && <Readers announcement={readers} onClose={() => setReaders(null)} />}
+      {editing && <EditAnnouncement item={editing} onSaved={load} onClose={() => setEditing(null)} />}
     </>
   )
 }
