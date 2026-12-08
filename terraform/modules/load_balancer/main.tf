@@ -1,3 +1,9 @@
+# Static public IP, kept across VM stops and replacements
+resource "google_compute_address" "lb" {
+  name    = "${var.name}-lb-ip"
+  address = var.public_ip
+}
+
 resource "google_compute_instance" "lb" {
   name         = "${var.name}-lb"
   machine_type = var.machine_type
@@ -14,10 +20,14 @@ resource "google_compute_instance" "lb" {
 
   network_interface {
     subnetwork = var.subnet_id
-    access_config {}
+    access_config {
+      nat_ip = google_compute_address.lb.address
+    }
   }
 
   metadata_startup_script = templatefile("${path.module}/startup.sh", {
     app_ip = var.app_ip
+    domain = var.domain
+    email  = var.letsencrypt_email
   })
 }

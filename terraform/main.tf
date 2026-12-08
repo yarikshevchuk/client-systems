@@ -65,12 +65,22 @@ module "gitlab" {
 }
 
 module "load_balancer" {
-  source         = "./modules/load_balancer"
-  name           = var.name
-  zone           = var.zone
-  machine_type   = var.lb_machine_type
-  image          = var.image
-  root_disk_size = var.lb_disk_size
-  subnet_id      = module.network.public_subnet_id
-  app_ip         = module.app_server.private_ip
+  source            = "./modules/load_balancer"
+  name              = var.name
+  zone              = var.zone
+  machine_type      = var.lb_machine_type
+  image             = var.image
+  root_disk_size    = var.lb_disk_size
+  subnet_id         = module.network.public_subnet_id
+  app_ip            = module.app_server.private_ip
+  public_ip         = var.lb_public_ip
+  domain            = var.domain
+  letsencrypt_email = var.letsencrypt_email
+}
+
+module "dns" {
+  source = "./modules/dns"
+  name   = var.name
+  domain = var.domain
+  ip     = module.load_balancer.public_ip
 }

@@ -1,5 +1,8 @@
 project_id = "my-gcp-project"
 
+domain            = "example.com"
+letsencrypt_email = "me@example.com"
+
 db_password = "change-me"
 app_secret  = "change-me-to-a-long-random-string-32-chars"
 
