@@ -45,6 +45,22 @@ variable "lb_machine_type" {
   default     = "e2-micro"
 }
 
+variable "lb_public_ip" {
+  description = "Current LB IP to keep when reserving it (optional)"
+  type        = string
+  default     = null
+}
+
+variable "domain" {
+  description = "Site domain without www, e.g. example.com"
+  type        = string
+}
+
+variable "letsencrypt_email" {
+  description = "Email for Let's Encrypt certificate notices"
+  type        = string
+}
+
 variable "lb_disk_size" {
   description = "Load balancer root disk, GB"
   type        = number

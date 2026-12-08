@@ -32,3 +32,19 @@ variable "app_ip" {
   description = "Private IP of the app server"
   type        = string
 }
+
+variable "public_ip" {
+  description = "Existing external IP to reserve (null = new one)"
+  type        = string
+  default     = null
+}
+
+variable "domain" {
+  description = "Domain served over HTTPS, e.g. example.com"
+  type        = string
+}
+
+variable "letsencrypt_email" {
+  description = "Email for Let's Encrypt expiry notices"
+  type        = string
+}
