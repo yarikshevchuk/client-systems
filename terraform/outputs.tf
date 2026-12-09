@@ -1,10 +1,18 @@
 output "lb_public_ip" {
-  description = "Static IP the domain points to"
+  description = "Load balancer IP the domain points to"
   value       = module.load_balancer.public_ip
 }
 
-output "app_private_ip" {
-  value = module.app_server.private_ip
+output "db_private_ip" {
+  value = module.database.private_ip
+}
+
+output "app_group" {
+  value = module.app.group_name
+}
+
+output "uploads_bucket" {
+  value = module.app.uploads_bucket
 }
 
 output "gitlab_private_ip" {

@@ -1,3 +1,21 @@
+# The pipeline deploys by replacing app VMs through gcloud
+resource "google_service_account" "gitlab" {
+  account_id   = "${var.name}-gitlab"
+  display_name = "GitLab VM"
+}
+
+resource "google_project_iam_member" "deployer" {
+  project = var.project_id
+  role    = "roles/compute.instanceAdmin.v1"
+  member  = "serviceAccount:${google_service_account.gitlab.email}"
+}
+
+resource "google_service_account_iam_member" "deployer" {
+  service_account_id = var.app_service_account
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.gitlab.email}"
+}
+
 resource "google_compute_instance" "gitlab" {
   name         = "${var.name}-gitlab"
   machine_type = var.machine_type
@@ -15,20 +33,29 @@ resource "google_compute_instance" "gitlab" {
     subnetwork = var.subnet_id
   }
 
+  service_account {
+    email  = google_service_account.gitlab.email
+    scopes = ["cloud-platform"]
+  }
+  allow_stopping_for_update = true
+
   metadata = {
     enable-oslogin = "TRUE"
   }
 
   metadata_startup_script = templatefile("${path.module}/startup.sh", {
-    project            = var.name
-    root_password      = var.root_password
-    github_repo        = var.github_repo
-    image              = var.image_name
-    dockerhub_user     = var.dockerhub_user
-    dockerhub_token    = var.dockerhub_token
-    app_ip             = var.app_ip
-    deploy_private_key = trimspace(var.deploy_private_key)
+    project         = var.name
+    root_password   = var.root_password
+    github_repo     = var.github_repo
+    image           = var.image_name
+    dockerhub_user  = var.dockerhub_user
+    dockerhub_token = var.dockerhub_token
   })
+
+  # The script only runs on first boot; editing it must not reinstall GitLab
+  lifecycle {
+    ignore_changes = [metadata_startup_script]
+  }
 }
 
 # Team access: IAP tunnel + OS Login on this VM only

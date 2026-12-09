@@ -1,33 +1,70 @@
-# Static public IP, kept across VM stops and replacements
-resource "google_compute_address" "lb" {
-  name    = "${var.name}-lb-ip"
-  address = var.public_ip
+# Global external Application Load Balancer in front of the app instance group
+resource "google_compute_global_address" "lb" {
+  name = "${var.name}-lb-ip"
 }
 
-resource "google_compute_instance" "lb" {
-  name         = "${var.name}-lb"
-  machine_type = var.machine_type
-  zone         = var.zone
-  tags         = ["lb"]
+# Google-managed certificate; issued once the domain points to the LB IP
+resource "google_compute_managed_ssl_certificate" "lb" {
+  name = "${var.name}-cert"
 
-  boot_disk {
-    initialize_params {
-      image = var.image
-      size  = var.root_disk_size
-      type  = "pd-standard" # free tier covers standard disk only
-    }
+  managed {
+    domains = [var.domain, "www.${var.domain}"]
   }
+}
 
-  network_interface {
-    subnetwork = var.subnet_id
-    access_config {
-      nat_ip = google_compute_address.lb.address
-    }
+resource "google_compute_backend_service" "app" {
+  name                  = "${var.name}-app"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  protocol              = "HTTP"
+  port_name             = "http"
+  timeout_sec           = 3600 # keeps WebSockets open
+  health_checks         = [var.health_check_id]
+
+  backend {
+    group           = var.instance_group
+    balancing_mode  = "UTILIZATION"
+    capacity_scaler = 1
   }
+}
 
-  metadata_startup_script = templatefile("${path.module}/startup.sh", {
-    app_ip = var.app_ip
-    domain = var.domain
-    email  = var.letsencrypt_email
-  })
+resource "google_compute_url_map" "https" {
+  name            = "${var.name}-https"
+  default_service = google_compute_backend_service.app.id
+}
+
+resource "google_compute_target_https_proxy" "lb" {
+  name             = "${var.name}-https"
+  url_map          = google_compute_url_map.https.id
+  ssl_certificates = [google_compute_managed_ssl_certificate.lb.id]
+}
+
+resource "google_compute_global_forwarding_rule" "https" {
+  name                  = "${var.name}-https"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  ip_address            = google_compute_global_address.lb.id
+  port_range            = "443"
+  target                = google_compute_target_https_proxy.lb.id
+}
+
+# Port 80 only redirects to HTTPS
+resource "google_compute_url_map" "http" {
+  name = "${var.name}-http-redirect"
+
+  default_url_redirect {
+    https_redirect = true
+    strip_query    = false
+  }
+}
+
+resource "google_compute_target_http_proxy" "lb" {
+  name    = "${var.name}-http"
+  url_map = google_compute_url_map.http.id
+}
+
+resource "google_compute_global_forwarding_rule" "http" {
+  name                  = "${var.name}-http"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  ip_address            = google_compute_global_address.lb.id
+  port_range            = "80"
+  target                = google_compute_target_http_proxy.lb.id
 }

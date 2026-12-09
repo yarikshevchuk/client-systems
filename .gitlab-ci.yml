@@ -1,7 +1,12 @@
-# Runs on the GitLab VM (shell executor). Variables are set by the GitLab VM bootstrap.
+# Runs on the GitLab VM (shell executor). IMAGE and Docker Hub variables are set by the GitLab VM bootstrap.
 stages:
   - build
   - deploy
+
+# App instance group from terraform/ (name prefix "vns")
+variables:
+  APP_GROUP: vns-app
+  APP_ZONE: us-central1-a
 
 workflow:
   rules:
@@ -21,5 +26,6 @@ deploy:
   # Деплой не автоматичний: після збірки DevOps натискає «Deploy» у пайплайні GitLab
   when: manual
   script:
-    - chmod 600 "$DEPLOY_SSH_KEY"
-    - ssh -i "$DEPLOY_SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null deploy@$DEPLOY_HOST "sudo /usr/local/bin/deploy-app $CI_COMMIT_SHORT_SHA"
+    # New VMs pull :latest on boot; one extra VM at a time, so capacity never drops
+    - gcloud compute instance-groups managed rolling-action replace "$APP_GROUP" --zone "$APP_ZONE" --max-surge 1 --max-unavailable 0
+    - gcloud compute instance-groups managed wait-until "$APP_GROUP" --zone "$APP_ZONE" --stable --timeout 1200

@@ -1,8 +1,3 @@
-# SSH key the GitLab pipeline uses to deploy to the app VM
-resource "tls_private_key" "deploy" {
-  algorithm = "ED25519"
-}
-
 module "network" {
   source       = "./modules/network"
   name         = var.name
@@ -27,18 +22,38 @@ module "backups" {
   retention_days = var.backup_retention_days
 }
 
-module "app_server" {
-  source             = "./modules/app_server"
+module "database" {
+  source        = "./modules/database"
+  name          = var.name
+  zone          = var.zone
+  machine_type  = var.db_machine_type
+  image         = var.image
+  disk_size     = var.db_disk_size
+  subnet_id     = module.network.private_subnet_id
+  private_ip    = var.db_private_ip
+  backup_bucket = module.backups.bucket_name
+  db_password   = var.db_password
+}
+
+module "app" {
+  source             = "./modules/app"
+  project_id         = var.project_id
   name               = var.name
+  region             = var.region
   zone               = var.zone
   machine_type       = var.app_machine_type
   image              = var.image
   disk_size          = var.app_disk_size
   subnet_id          = module.network.private_subnet_id
-  private_ip         = var.app_private_ip
+  min_size           = var.app_min_size
+  max_size           = var.app_max_size
+  cpu_target         = var.app_cpu_target
+  scaling_schedules  = var.scaling_schedules
+  time_zone          = var.time_zone
   image_name         = "${var.dockerhub_user}/${var.name}"
-  backup_bucket      = module.backups.bucket_name
-  deploy_public_key  = tls_private_key.deploy.public_key_openssh
+  dockerhub_user     = var.dockerhub_user
+  dockerhub_token    = var.dockerhub_token
+  db_host            = module.database.private_ip
   db_password        = var.db_password
   app_secret         = var.app_secret
   anthropic_api_key  = var.anthropic_api_key
@@ -47,37 +62,36 @@ module "app_server" {
   openrouter_model   = var.openrouter_model
 }
 
+# Keep the existing service account when the app VM became an instance group
+moved {
+  from = module.app_server.google_service_account.app
+  to   = module.app.google_service_account.app
+}
+
 module "gitlab" {
-  source             = "./modules/gitlab"
-  project_id         = var.project_id
-  name               = var.name
-  zone               = var.zone
-  machine_type       = var.gitlab_machine_type
-  image              = var.image
-  disk_size          = var.gitlab_disk_size
-  subnet_id          = module.network.private_subnet_id
-  team_emails        = var.team_emails
-  root_password      = var.gitlab_root_password
-  github_repo        = var.github_repo
-  image_name         = "${var.dockerhub_user}/${var.name}"
-  dockerhub_user     = var.dockerhub_user
-  dockerhub_token    = var.dockerhub_token
-  app_ip             = module.app_server.private_ip
-  deploy_private_key = tls_private_key.deploy.private_key_openssh
+  source              = "./modules/gitlab"
+  project_id          = var.project_id
+  name                = var.name
+  zone                = var.zone
+  machine_type        = var.gitlab_machine_type
+  image               = var.image
+  disk_size           = var.gitlab_disk_size
+  subnet_id           = module.network.private_subnet_id
+  team_emails         = var.team_emails
+  root_password       = var.gitlab_root_password
+  github_repo         = var.github_repo
+  image_name          = "${var.dockerhub_user}/${var.name}"
+  dockerhub_user      = var.dockerhub_user
+  dockerhub_token     = var.dockerhub_token
+  app_service_account = module.app.service_account
 }
 
 module "load_balancer" {
-  source            = "./modules/load_balancer"
-  name              = var.name
-  zone              = var.zone
-  machine_type      = var.lb_machine_type
-  image             = var.image
-  root_disk_size    = var.lb_disk_size
-  subnet_id         = module.network.public_subnet_id
-  app_ip            = module.app_server.private_ip
-  public_ip         = var.lb_public_ip
-  domain            = var.domain
-  letsencrypt_email = var.letsencrypt_email
+  source          = "./modules/load_balancer"
+  name            = var.name
+  domain          = var.domain
+  instance_group  = module.app.instance_group
+  health_check_id = module.app.health_check_id
 }
 
 module "dns" {

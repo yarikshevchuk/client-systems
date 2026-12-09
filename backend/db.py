@@ -246,6 +246,12 @@ create table if not exists app_settings (
     key text primary key,
     value text not null
 );
+create table if not exists live_events (
+    id bigserial primary key,
+    user_ids int[] not null,
+    event jsonb not null,
+    created_at timestamp not null default now()
+);
 """
 
 

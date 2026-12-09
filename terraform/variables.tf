@@ -39,50 +39,73 @@ variable "image" {
   default     = "debian-cloud/debian-12"
 }
 
-variable "lb_machine_type" {
-  description = "Load balancer instance type (e2-micro is free tier)"
-  type        = string
-  default     = "e2-micro"
-}
-
-variable "lb_public_ip" {
-  description = "Current LB IP to keep when reserving it (optional)"
-  type        = string
-  default     = null
-}
-
 variable "domain" {
   description = "Site domain without www, e.g. example.com"
   type        = string
 }
 
-variable "letsencrypt_email" {
-  description = "Email for Let's Encrypt certificate notices"
+variable "db_private_ip" {
+  description = "DB VM private IP (inside private_cidr)"
   type        = string
+  default     = "10.0.2.3"
 }
 
-variable "lb_disk_size" {
-  description = "Load balancer root disk, GB"
+variable "db_machine_type" {
+  description = "DB instance type"
+  type        = string
+  default     = "e2-medium"
+}
+
+variable "db_disk_size" {
+  description = "DB root disk, GB (holds DB data)"
   type        = number
-  default     = 12
-}
-
-variable "app_private_ip" {
-  description = "App VM private IP (inside private_cidr)"
-  type        = string
-  default     = "10.0.2.2"
+  default     = 30
 }
 
 variable "app_machine_type" {
   description = "App instance type"
   type        = string
-  default     = "e2-medium"
+  default     = "e2-small"
 }
 
 variable "app_disk_size" {
-  description = "App root disk incl. DB data, GB"
+  description = "App root disk, GB"
   type        = number
-  default     = 30
+  default     = 12
+}
+
+variable "app_min_size" {
+  description = "Minimum number of app VMs"
+  type        = number
+  default     = 1
+}
+
+variable "app_max_size" {
+  description = "Maximum number of app VMs"
+  type        = number
+  default     = 3
+}
+
+variable "app_cpu_target" {
+  description = "Average CPU load the autoscaler keeps, 0-1"
+  type        = number
+  default     = 0.6
+}
+
+variable "scaling_schedules" {
+  description = "Busy periods (cron start, length, minimum VMs), e.g. exam sessions"
+  type = map(object({
+    schedule       = string
+    duration_hours = number
+    min_size       = number
+  }))
+  default = {}
+}
+
+variable "time_zone" {
+  description = "Time zone of scaling_schedules"
+  type        = string
+  default     = "Europe/Kyiv"
 }
 
 variable "gitlab_machine_type" {
