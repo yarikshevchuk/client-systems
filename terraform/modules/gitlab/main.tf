@@ -10,6 +10,19 @@ resource "google_project_iam_member" "deployer" {
   member  = "serviceAccount:${google_service_account.gitlab.email}"
 }
 
+# Replacing VMs in a group with autohealing also needs the health check
+resource "google_project_iam_custom_role" "deployer" {
+  role_id     = "${var.name}Deployer"
+  title       = "VNS deployer: use health checks"
+  permissions = ["compute.healthChecks.use", "compute.healthChecks.useReadOnly"]
+}
+
+resource "google_project_iam_member" "deployer_health_checks" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.deployer.id
+  member  = "serviceAccount:${google_service_account.gitlab.email}"
+}
+
 resource "google_service_account_iam_member" "deployer" {
   service_account_id = var.app_service_account
   role               = "roles/iam.serviceAccountUser"

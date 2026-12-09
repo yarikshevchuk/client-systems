@@ -36,3 +36,9 @@ output "name_servers" {
   description = "Set these at the domain registrar"
   value       = module.dns.name_servers
 }
+
+output "db_startup_script" {
+  description = "Current DB VM script, for pushing changes with gcloud"
+  value       = module.database.startup_script
+  sensitive   = true
+}
