@@ -66,6 +66,8 @@ DATABASE_URL=postgresql://vns:${db_password}@db:5432/vns
 APP_SECRET=${app_secret}
 ANTHROPIC_API_KEY=${anthropic_api_key}
 GEMINI_API_KEY=${gemini_api_key}
+OPENROUTER_API_KEY=${openrouter_api_key}
+OPENROUTER_MODEL=${openrouter_model}
 CONF
 chmod 600 compose.yml app.env
 

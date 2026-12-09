@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { Icon, ProgressBar } from './ui.jsx'
 import { t } from '../i18n.js'
-import { Quiz } from './AgentDrawer.jsx'
+import { Quiz, RichText } from './AgentDrawer.jsx'
 
 export default function AiPanel({ material }) {
   const [usage, setUsage] = useState(null)
@@ -83,7 +83,7 @@ export default function AiPanel({ material }) {
             {answer.demo && <span className="badge">{t("демо-режим")}</span>}
             {answer.graded && <span className="badge warn">{t("Оцінювана лабораторна: лише підказки")}</span>}
           </div>
-          <p style={{ marginTop: 10 }}>{answer.answer}</p>
+          <p style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}><RichText text={answer.answer} /></p>
           {answer.sources.length > 0 && (
             <div className="sources">
               <span className="muted small">{t("Джерела:")}</span>

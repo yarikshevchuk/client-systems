@@ -89,3 +89,22 @@ def test_quiz_and_admin_ai(client):
     assert client.put("/api/admin/ai", headers=admin, json={"daily_limit": 0}).status_code == 400
     assert client.put("/api/admin/ai", headers=admin, json={"daily_limit": 5}).json()["daily_limit"] == 5
     assert get(client, student, "/api/ai/usage")["limit"] == 5
+
+
+def test_openrouter_tool_loop(client, monkeypatch):
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    replies = [
+        {"content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "get_grades", "arguments": "{}"}}]},
+        {"content": "У вас **8 балів** із 30."},
+    ]
+    seen = []
+
+    def call(messages, tools):
+        seen.append(list(messages))
+        return replies.pop(0)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setattr(llm, "openrouter_call", call)
+    reply = talk(client, student, cid, "Скільки в мене балів?")
+    assert reply["text"] == "У вас **8 балів** із 30." and reply["extra"]["tools"] == ["оцінки"]
+    assert seen[1][-1]["role"] == "tool" and '"earned": 8' in seen[1][-1]["content"]

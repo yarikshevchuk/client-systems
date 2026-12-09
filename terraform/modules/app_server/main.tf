@@ -41,12 +41,14 @@ resource "google_compute_instance" "app" {
   }
 
   metadata_startup_script = templatefile("${path.module}/startup.sh", {
-    image             = var.image_name
-    bucket            = var.backup_bucket
-    deploy_public_key = var.deploy_public_key
-    db_password       = var.db_password
-    app_secret        = var.app_secret
-    anthropic_api_key = var.anthropic_api_key
-    gemini_api_key    = var.gemini_api_key
+    image              = var.image_name
+    bucket             = var.backup_bucket
+    deploy_public_key  = var.deploy_public_key
+    db_password        = var.db_password
+    app_secret         = var.app_secret
+    anthropic_api_key  = var.anthropic_api_key
+    gemini_api_key     = var.gemini_api_key
+    openrouter_api_key = var.openrouter_api_key
+    openrouter_model   = var.openrouter_model
   })
 }

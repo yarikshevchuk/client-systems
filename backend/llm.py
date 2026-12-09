@@ -16,6 +16,8 @@ def provider():
         return "anthropic"
     if os.environ.get("GEMINI_API_KEY"):
         return "gemini"
+    if os.environ.get("OPENROUTER_API_KEY"):
+        return "openrouter"
     return None
 
 
@@ -65,6 +67,20 @@ def gemini_call(system, contents, tools):
                      {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, payload)
 
 
+def openrouter_call(messages, tools):
+    payload = {"model": os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"), "messages": messages,
+               "max_tokens": 1500}
+    if tools:
+        payload["tools"] = [{"type": "function", "function": {
+            "name": tool["name"], "description": tool["description"],
+            "parameters": tool.get("parameters") or {"type": "object", "properties": {}}}} for tool in tools]
+    data = post_json("https://openrouter.ai/api/v1/chat/completions",
+                     {"authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"], "x-title": "VNS"}, payload)
+    if "error" in data:
+        raise Unavailable(str(data["error"]))
+    return data["choices"][0]["message"]
+
+
 def complete(system, prompt):
     text, _ = run(system, prompt)
     return text
@@ -91,6 +107,19 @@ def run(system, prompt, tools=(), execute=None):
                     results.append({"type": "tool_result", "tool_use_id": use["id"],
                                     "content": json.dumps(execute(use["name"], use["input"] or {}), ensure_ascii=False, default=str)})
                 messages.append({"role": "user", "content": results})
+        elif name == "openrouter":
+            messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+            for _ in range(MAX_STEPS):
+                message = openrouter_call(messages, tools)
+                uses = message.get("tool_calls") or []
+                if not uses:
+                    return (message.get("content") or "").strip(), calls
+                messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": uses})
+                for use in uses:
+                    calls.append(use["function"]["name"])
+                    args = json.loads(use["function"].get("arguments") or "{}")
+                    messages.append({"role": "tool", "tool_call_id": use["id"],
+                                     "content": json.dumps(execute(use["function"]["name"], args), ensure_ascii=False, default=str)})
         else:
             contents = [{"role": "user", "parts": [{"text": prompt}]}]
             for _ in range(MAX_STEPS):
@@ -107,6 +136,6 @@ def run(system, prompt, tools=(), execute=None):
                     result = json.loads(json.dumps(execute(use["name"], use.get("args") or {}), ensure_ascii=False, default=str))
                     responses.append({"functionResponse": {"name": use["name"], "response": {"result": result}}})
                 contents.append({"role": "user", "parts": responses})
-    except (KeyError, IndexError, TypeError) as error:
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
         raise Unavailable(f"bad model reply: {error}") from error
     raise Unavailable("too many tool steps")

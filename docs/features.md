@@ -159,10 +159,12 @@ RAG (retrieval-augmented generation) — модель відповідає не 
 |---|---|---|
 | Claude | задано `ANTHROPIC_API_KEY` (платно) | модель `AI_MODEL`, за замовчуванням `claude-sonnet-5-5` |
 | Gemini | задано `GEMINI_API_KEY` (є безкоштовний рівень Google AI Studio) | модель `GEMINI_MODEL`, за замовчуванням `gemini-2.5-flash` |
+| OpenRouter | задано `OPENROUTER_API_KEY` | модель `OPENROUTER_MODEL`, за замовчуванням безкоштовна `nvidia/nemotron-3-ultra-550b-a55b:free` (повільніша, 10–20 с на крок, зі спільними лімітами; платні моделі — швидші, але кожен запит коштує грошей) |
 | Демо | ключа нема | інструмент за ключовими словами; відповідь — найближчі за змістом речення зі знайденого шматка; тест і картки — речення з пропущеним словом |
 
-Пошук (8.2) працює однаково в усіх режимах. Ключ локально — у `backend/.env` (не комітиться), на сервері —
-змінні Terraform `gemini_api_key` / `anthropic_api_key`.
+Пріоритет, якщо задано кілька ключів: Claude → Gemini → OpenRouter. Пошук (8.2) працює однаково в усіх режимах.
+Ключ локально — у `backend/.env` (не комітиться), на сервері — змінні Terraform `anthropic_api_key` /
+`gemini_api_key` / `openrouter_api_key` (+ `openrouter_model`). Таймаут одного кроку моделі — `AI_TIMEOUT` (30 с).
 
 ## 9. Інтерфейс
 

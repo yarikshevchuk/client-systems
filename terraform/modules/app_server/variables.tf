@@ -71,3 +71,14 @@ variable "gemini_api_key" {
   type        = string
   sensitive   = true
 }
+
+variable "openrouter_api_key" {
+  description = "OpenRouter API key (optional)"
+  type        = string
+  sensitive   = true
+}
+
+variable "openrouter_model" {
+  description = "OpenRouter model id"
+  type        = string
+}

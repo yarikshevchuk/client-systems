@@ -157,3 +157,16 @@ variable "gemini_api_key" {
   default     = ""
   sensitive   = true
 }
+
+variable "openrouter_api_key" {
+  description = "OpenRouter API key (optional)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "openrouter_model" {
+  description = "OpenRouter model id; models ending in :free cost nothing but are slower and rate-limited"
+  type        = string
+  default     = "nvidia/nemotron-3-ultra-550b-a55b:free"
+}

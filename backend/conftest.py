@@ -38,6 +38,7 @@ def client(template, monkeypatch):
     monkeypatch.setattr(db, "UPLOADS", template)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
     monkeypatch.setenv("RAG_WARMUP", "0")
     from main import app
     with TestClient(app) as test_client:

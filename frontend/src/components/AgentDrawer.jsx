@@ -4,6 +4,10 @@ import { api, timeAgo } from '../api.js'
 import { Icon } from './ui.jsx'
 import { t } from '../i18n.js'
 
+export function RichText({ text }) {
+  return text.replace(/^#+\s*/gm, '').split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 ? <b key={index}>{part}</b> : part))
+}
+
 export function Quiz({ quiz }) {
   const [picked, setPicked] = useState({})
   const score = quiz.filter((item, index) => picked[index] === item.answer).length
@@ -60,7 +64,7 @@ function Message({ message, courseId }) {
   return (
     <div className={message.role === 'user' ? 'agent-msg mine' : 'agent-msg'}>
       <div className={extra.error ? 'agent-bubble agent-error' : 'agent-bubble'}>
-        <div className="agent-text">{message.text}</div>
+        <div className="agent-text"><RichText text={message.text} /></div>
         {extra.quiz && <Quiz quiz={extra.quiz} />}
         {extra.draft && <Draft draft={extra.draft} courseId={courseId} />}
         {message.extra?.link && <Link to={message.extra.link} className="btn sm secondary" style={{ marginTop: 8 }}>{t("Відкрити картки")}</Link>}

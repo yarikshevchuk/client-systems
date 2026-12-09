@@ -28,21 +28,23 @@ module "backups" {
 }
 
 module "app_server" {
-  source            = "./modules/app_server"
-  name              = var.name
-  zone              = var.zone
-  machine_type      = var.app_machine_type
-  image             = var.image
-  disk_size         = var.app_disk_size
-  subnet_id         = module.network.private_subnet_id
-  private_ip        = var.app_private_ip
-  image_name        = "${var.dockerhub_user}/${var.name}"
-  backup_bucket     = module.backups.bucket_name
-  deploy_public_key = tls_private_key.deploy.public_key_openssh
-  db_password       = var.db_password
-  app_secret        = var.app_secret
-  anthropic_api_key = var.anthropic_api_key
-  gemini_api_key    = var.gemini_api_key
+  source             = "./modules/app_server"
+  name               = var.name
+  zone               = var.zone
+  machine_type       = var.app_machine_type
+  image              = var.image
+  disk_size          = var.app_disk_size
+  subnet_id          = module.network.private_subnet_id
+  private_ip         = var.app_private_ip
+  image_name         = "${var.dockerhub_user}/${var.name}"
+  backup_bucket      = module.backups.bucket_name
+  deploy_public_key  = tls_private_key.deploy.public_key_openssh
+  db_password        = var.db_password
+  app_secret         = var.app_secret
+  anthropic_api_key  = var.anthropic_api_key
+  gemini_api_key     = var.gemini_api_key
+  openrouter_api_key = var.openrouter_api_key
+  openrouter_model   = var.openrouter_model
 }
 
 module "gitlab" {
