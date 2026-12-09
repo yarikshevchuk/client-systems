@@ -36,6 +36,20 @@ def save_note(material_id: int, body: NoteIn, user=Depends(current_user)):
     return {"ok": True}
 
 
+@router.post("/materials/{material_id}/note/append")
+def append_note(material_id: int, body: NoteIn, user=Depends(current_user)):
+    material, _ = get_material(material_id, user)
+    note = db.one("select text from notes where user_id = %s and material_id = %s", (user["id"], material_id))
+    text = ((note["text"] + "\n\n") if note and note["text"].strip() else "") + body.text.strip()
+    if len(text) > 10000:
+        raise HTTPException(400, "Нотатка задовга: максимум 10 000 символів")
+    db.execute(
+        "insert into notes (user_id, material_id, text, updated_at) values (%s, %s, %s, %s) "
+        "on conflict (user_id, material_id) do update set text = excluded.text, updated_at = excluded.updated_at",
+        (user["id"], material_id, text, datetime.now()))
+    return {"ok": True, "material": material["title"]}
+
+
 @router.get("/flashcards")
 def list_cards(user=Depends(current_user)):
     cards = db.select(

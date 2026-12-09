@@ -59,8 +59,23 @@ function Draft({ draft, courseId }) {
   )
 }
 
-function Message({ message, courseId }) {
+function SaveToNotes({ text, materialId }) {
+  const [state, setState] = useState('')
+
+  async function save() {
+    setState('busy')
+    await api(`/materials/${materialId}/note/append`, { method: 'POST', body: { text } })
+      .then((result) => setState(t("Збережено в нотатки «{title}»", { title: result.material })))
+      .catch((err) => setState(err.message))
+  }
+
+  if (state && state !== 'busy') return <span className="muted small">{state}</span>
+  return <button className="link-btn small" disabled={state === 'busy'} onClick={save}><Icon name="edit" size={13} /> {t("Зберегти в нотатки")}</button>
+}
+
+function Message({ message, courseId, materialId }) {
   const extra = message.extra || {}
+  const noteTarget = materialId || message.sources?.[0]?.id
   return (
     <div className={message.role === 'user' ? 'agent-msg mine' : 'agent-msg'}>
       <div className={extra.error ? 'agent-bubble agent-error' : 'agent-bubble'}>
@@ -68,6 +83,9 @@ function Message({ message, courseId }) {
         {extra.quiz && <Quiz quiz={extra.quiz} />}
         {extra.draft && <Draft draft={extra.draft} courseId={courseId} />}
         {message.extra?.link && <Link to={message.extra.link} className="btn sm secondary" style={{ marginTop: 8 }}>{t("Відкрити картки")}</Link>}
+        {message.role === 'assistant' && !extra.error && !extra.quiz && noteTarget && message.text.length > 80 && (
+          <div style={{ marginTop: 6 }}><SaveToNotes text={message.text} materialId={noteTarget} /></div>
+        )}
         {message.sources?.length > 0 && (
           <div className="agent-sources">
             {message.sources.map((source, index) => <Link key={index} to={`/materials/${source.id}`} className="source-chip">{source.title}</Link>)}
@@ -153,7 +171,7 @@ export default function AgentDrawer({ courseId, materialId = null, teacher = fal
               : t("Спитайте про лекцію, попросіть конспект, тест або картки. Я шукаю у матеріалах, файлах і записах лекцій і знаю ваші дедлайни й оцінки.")}</p>
           </div>
         )}
-        {messages.map((message, index) => <Message key={index} message={message} courseId={courseId} />)}
+        {messages.map((message, index) => <Message key={index} message={message} courseId={courseId} materialId={materialId} />)}
         {busy && <div className="agent-msg"><div className="agent-bubble muted">{t("Думаю…")}</div></div>}
         <div ref={(end) => end?.scrollIntoView({ block: 'nearest' })} />
       </div>

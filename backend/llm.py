@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -24,11 +25,19 @@ def provider():
 def post_json(url, headers, payload):
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                      headers={"content-type": "application/json", **headers})
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return json.load(response)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-        raise Unavailable(str(error)) from error
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            reason = f"HTTP {error.code}: {error.read()[:300]!r}"
+            retry = error.code == 429 or error.code >= 500
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+            reason, retry = repr(error), True
+        print(f"LLM request failed (attempt {attempt}): {reason}", flush=True)
+        if not retry or attempt == 2:
+            raise Unavailable(reason)
+        time.sleep(1.5)
 
 
 def anthropic_call(system, messages, tools):
@@ -77,6 +86,7 @@ def openrouter_call(messages, tools):
     data = post_json("https://openrouter.ai/api/v1/chat/completions",
                      {"authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"], "x-title": "VNS"}, payload)
     if "error" in data:
+        print("LLM error:", data["error"], flush=True)
         raise Unavailable(str(data["error"]))
     return data["choices"][0]["message"]
 
@@ -91,10 +101,16 @@ def run(system, prompt, tools=(), execute=None):
     if not name:
         return None, []
     calls = []
+    started = time.time()
+
+    def check_time():
+        if time.time() - started > 120:
+            raise Unavailable("agent took longer than 120 s")
     try:
         if name == "anthropic":
             messages = [{"role": "user", "content": prompt}]
             for _ in range(MAX_STEPS):
+                check_time()
                 data = anthropic_call(system, messages, tools)
                 blocks = data["content"]
                 uses = [block for block in blocks if block["type"] == "tool_use"]
@@ -110,6 +126,7 @@ def run(system, prompt, tools=(), execute=None):
         elif name == "openrouter":
             messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
             for _ in range(MAX_STEPS):
+                check_time()
                 message = openrouter_call(messages, tools)
                 uses = message.get("tool_calls") or []
                 if not uses:
@@ -123,6 +140,7 @@ def run(system, prompt, tools=(), execute=None):
         else:
             contents = [{"role": "user", "parts": [{"text": prompt}]}]
             for _ in range(MAX_STEPS):
+                check_time()
                 data = gemini_call(system, contents, tools)
                 content = data["candidates"][0].get("content") or {"role": "model", "parts": []}
                 parts = content.get("parts", [])

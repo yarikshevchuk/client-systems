@@ -108,3 +108,15 @@ def test_openrouter_tool_loop(client, monkeypatch):
     reply = talk(client, student, cid, "Скільки в мене балів?")
     assert reply["text"] == "У вас **8 балів** із 30." and reply["extra"]["tools"] == ["оцінки"]
     assert seen[1][-1]["role"] == "tool" and '"earned": 8' in seen[1][-1]["content"]
+
+
+def test_save_answer_to_notes(client):
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    lecture = material_id(client, student, cid, "Лекція 3. Графи: BFS і DFS")
+    first = client.post(f"/api/materials/{lecture}/note/append", headers=student, json={"text": "Перший конспект"}).json()
+    assert first == {"ok": True, "material": "Лекція 3. Графи: BFS і DFS"}
+    client.post(f"/api/materials/{lecture}/note/append", headers=student, json={"text": "Друга відповідь"})
+    assert get(client, student, f"/api/materials/{lecture}")["note"].endswith("\n\nПерший конспект\n\nДруга відповідь")
+    other = login(client, "yulia@vns.demo")
+    assert client.post(f"/api/materials/{lecture}/note/append", headers=other, json={"text": "x"}).status_code == 403

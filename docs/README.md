@@ -157,7 +157,7 @@ AI — помічник, а не спосіб списати. Тому прав�
 | Здачі (доповнення) | `GET materials/{id}/submissions.zip` — усі роботи лабораторної одним архівом (викладач курсу, адмін) |
 | Спілкування | оголошення (`announcements`, `read`, `pin`, `readers`), канали (`channels`, `messages`, `accept`), `dm`, `contacts`, `notifications` |
 | Простори | `spaces`, `join` / `leave`, повідомлення, задачі (`space-tasks`), файли (`space-files`) |
-| Навчання | `materials/{id}/note`, `flashcards` (+ `review`), `calendar`, `calendar.ics`, `search`, записи лекцій |
+| Навчання | `materials/{id}/note` (+ `note/append`), `flashcards` (+ `review`), `calendar`, `calendar.ics`, `search`, записи лекцій |
 | AI | `courses/{id}/ai-settings`, `materials/{id}/summary`, `courses/{id}/ask`, `materials/{id}/flashcards/generate`, `materials/{id}/quiz`, `courses/{id}/agent`, `ai/usage` |
 | Адмін | `admin/stats`, `admin/users`, `admin/import`, `GET/PUT admin/ai` (ліміт і журнал AI) |
 | Доповнення | `PUT announcements/{id}` — редагування оголошення; `POST admin/users/{id}/password` — новий пароль користувачу |
@@ -184,7 +184,7 @@ cd backend && .venv/bin/python -m pytest
 
 `backend/test_ai_agent.py` — AI: пошук знаходить текст у слайдах і Word-файлі з місцем джерела, питання викладача
 в демо-режимі, виклик інструментів моделлю (відповіді моделі підмінено, без мережі), джерела з пошуку моделі,
-«модель недоступна» без списання ліміту, цикл інструментів через OpenRouter, тест за лекцією, ліміт і журнал в адмінці. Усього тестів — 59.
+«модель недоступна» без списання ліміту, цикл інструментів через OpenRouter, тест за лекцією, ліміт і журнал в адмінці, збереження відповіді в нотатки. Усього тестів — 60.
 
 ## 10. Інше в цій папці
 
