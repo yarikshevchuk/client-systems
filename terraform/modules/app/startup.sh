@@ -35,10 +35,11 @@ OPENROUTER_MODEL=${openrouter_model}
 CONF
 chmod 600 /opt/app/app.env
 
-# Every boot runs the newest image; the pipeline deploys by replacing the VMs
+# Every boot runs the deployed image (:stable); the pipeline deploys by replacing the VMs
 echo '${dockerhub_token}' | docker login -u ${dockerhub_user} --password-stdin
-docker pull ${image}:latest
+# Before the first deploy there is no :stable yet, so start from the newest build
+docker pull ${image}:stable || { docker pull ${image}:latest && docker tag ${image}:latest ${image}:stable; }
 docker rm -f app || true
 docker run -d --name app --restart always -p 80:80 \
-  --env-file /opt/app/app.env -v /srv/uploads:/app/uploads ${image}:latest
+  --env-file /opt/app/app.env -v /srv/uploads:/app/uploads ${image}:stable
 docker image prune -f

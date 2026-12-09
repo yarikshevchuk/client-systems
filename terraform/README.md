@@ -8,7 +8,7 @@ Domain ──► Cloud DNS ──► A records ──► LB IP
 Internet ─:443 (:80 → redirect)─► Google HTTPS load balancer (managed certificate)
                                          │ :80, health check /api/health
                     ┌──────────── private subnet 10.0.2.0/24 ────────────────┐
-                    │ App instance group (e2-small × 1–3, autoscaled)        │
+                    │ App instance group (e2-medium × 1–3, autoscaled)       │
                     │   app container – nginx + FastAPI (image: Docker Hub)  │
                     │   /srv/uploads  – uploads bucket mounted with gcsfuse  │
                     │        │ :5432                                         │
@@ -35,7 +35,7 @@ The app VMs are identical and keep nothing of their own, so any of them can be a
 
 How the group behaves:
 
-- **Instance template** (`vns-app-*`): Debian 12, e2-small, startup script that installs Docker and gcsfuse, mounts the uploads bucket and runs `<user>/vns:stable`.
+- **Instance template** (`vns-app-*`): Debian 12, e2-medium (4 GB RAM: the RAG embedding model needs about 1 GB), startup script that installs Docker and gcsfuse, mounts the uploads bucket and runs `<user>/vns:stable`.
 - **Instance group** (`vns-app`, zone `us-central1-a`): creates the VMs from the template.
 - **Autoscaler**: keeps average CPU near 60% with 1–3 VMs (`app_min_size`, `app_max_size`, `app_cpu_target`). A new VM needs about 3–4 minutes to install and start, so the autoscaler waits 240 s before judging it.
 - **Scaling schedules** for known peaks such as exam sessions (`scaling_schedules`). During a schedule the group keeps at least `min_size` VMs, so capacity is ready before the traffic arrives. CPU-based scaling still adds more on top. Example:
@@ -51,7 +51,7 @@ How the group behaves:
 - **Autohealing**: the health check calls `/api/health` (app + DB query) every 10 s. A VM that fails 3 checks in a row is recreated, after a 5-minute grace period for new VMs.
 - **Load balancer**: Google's global external Application Load Balancer. It sends traffic only to healthy VMs, spreading it by their load. The backend timeout is 1 hour, so WebSockets stay open. The browser reconnects within 2 s if its VM goes away.
 
-Free trial accounts have a fixed vCPU quota that can't be raised. Check **IAM & Admin → Quotas** (Compute Engine API, CPUs in `us-central1`) before raising `app_max_size`. e2-small and e2-medium VMs have 2 vCPUs each, and a deploy briefly needs one extra app VM.
+Free trial accounts have a fixed vCPU quota that can't be raised. Check **IAM & Admin → Quotas** (Compute Engine API, CPUs in `us-central1`) before raising `app_max_size`. e2-medium VMs have 2 vCPUs each, and a deploy briefly needs one extra app VM.
 
 ## How a change reaches production
 
@@ -87,8 +87,8 @@ The public subnet is empty now (the load balancer is a Google service, not a VM)
 | | App (group) | DB | GitLab |
 |---|---|---|---|
 | Count | 1–3, autoscaled | 1 | 1 |
-| Type | e2-small | e2-medium | e2-standard-2 (GitLab needs 8 GB RAM) |
-| Root disk | 12 GB | 30 GB (DB data lives here) | 40 GB |
+| Type | e2-medium | e2-medium | e2-standard-2 (GitLab needs 8 GB RAM) |
+| Root disk | 15 GB | 30 GB (DB data lives here) | 40 GB |
 | Service account | `vns-app` (uploads bucket) | `vns-db` (backups bucket) | `vns-gitlab` (deploys) |
 | Private IP | ephemeral | static `10.0.2.3` | ephemeral |
 
@@ -108,9 +108,9 @@ All VMs use Debian 12, run in `us-central1-a` in the private subnet, and have no
 **App** (every boot, so every new VM):
 - Installs Docker (bridge MTU 1460 to match the VPC) and gcsfuse.
 - Mounts the uploads bucket at `/srv/uploads`.
-- Writes `/opt/app/app.env` (DB address, secrets), logs in to Docker Hub (authenticated pulls have higher rate limits), pulls `:stable` and runs it as the `app` container on port 80.
+- Writes `/opt/app/app.env` (DB address, secrets), logs in to Docker Hub (authenticated pulls have higher rate limits), pulls `:stable` and runs it as the `app` container on port 80. Before the first deploy there is no `:stable` yet, so it falls back to `:latest`.
 
-The backend creates its tables on start. When several VMs start at once, a Postgres advisory lock lets only one of them create the schema and seed demo data.
+The backend creates its tables on start. When several VMs start at once, a Postgres advisory lock lets only one of them create the schema and seed demo data. Each VM then warms up RAG search; another advisory lock (per course) makes sure only one VM at a time indexes a course's materials.
 
 **DB** (every boot, safe to re-run): installs Docker, runs `postgres:16` with `max_connections=300` (every app VM opens its own connections), and installs `/usr/local/bin/backup-db` with a daily cron job.
 
@@ -230,7 +230,7 @@ The load balancer's forwarding rules cost about $18 a month, plus a small charge
 | `region` / `zone` | `us-central1` / `-a` | Location |
 | `name` | `vns` | Resource prefix, GitLab project and image name |
 | `domain` | – | Site domain without `www` |
-| `app_machine_type` / `app_disk_size` | `e2-small` / `12` | App VMs |
+| `app_machine_type` / `app_disk_size` | `e2-medium` / `15` | App VMs |
 | `app_min_size` / `app_max_size` | `1` / `3` | Autoscaling limits |
 | `app_cpu_target` | `0.6` | Average CPU the autoscaler aims for |
 | `scaling_schedules` | `{}` | Busy periods with a higher minimum (see [Autoscaling](#autoscaling)) |

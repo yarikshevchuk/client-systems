@@ -63,15 +63,15 @@ variable "db_disk_size" {
 }
 
 variable "app_machine_type" {
-  description = "App instance type"
+  description = "App instance type (4 GB RAM fits the RAG embedding model)"
   type        = string
-  default     = "e2-small"
+  default     = "e2-medium"
 }
 
 variable "app_disk_size" {
   description = "App root disk, GB"
   type        = number
-  default     = 12
+  default     = 15
 }
 
 variable "app_min_size" {
