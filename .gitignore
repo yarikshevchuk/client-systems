@@ -14,3 +14,4 @@ backend/uploads/
 *.tfstate
 *.tfstate.*
 terraform.tfvars
+backend/.models/

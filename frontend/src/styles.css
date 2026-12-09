@@ -777,3 +777,7 @@ input[type="file"]::file-selector-button {
   .msg-actions { opacity: 0; transition: opacity 0.15s; }
   .msg:hover .msg-actions, .bubble-row:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
 }
+
+.agent-draft { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--surface); white-space: pre-wrap; }
+.agent-draft .btn { align-self: flex-start; }
+.agent-error { background: var(--warn-soft); color: var(--warn); }

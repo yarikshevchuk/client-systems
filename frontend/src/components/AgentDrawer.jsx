@@ -4,7 +4,7 @@ import { api, timeAgo } from '../api.js'
 import { Icon } from './ui.jsx'
 import { t } from '../i18n.js'
 
-function Quiz({ quiz }) {
+export function Quiz({ quiz }) {
   const [picked, setPicked] = useState({})
   const score = quiz.filter((item, index) => picked[index] === item.answer).length
 
@@ -33,12 +33,36 @@ function Quiz({ quiz }) {
   )
 }
 
-function Message({ message }) {
+function Draft({ draft, courseId }) {
+  const [state, setState] = useState('')
+
+  async function publish() {
+    setState('busy')
+    await api(`/courses/${courseId}/announcements`, { method: 'POST', body: draft })
+      .then(() => setState('done')).catch((err) => setState(err.message))
+  }
+
+  return (
+    <div className="agent-draft">
+      <span className="muted small">{t("Чернетка оголошення")}</span>
+      <b>{draft.title}</b>
+      <div>{draft.body}</div>
+      {state === 'done'
+        ? <span className="badge">{t("Опубліковано")}</span>
+        : <button className="btn sm" disabled={state === 'busy'} onClick={publish}>{t("Опублікувати")}</button>}
+      {state && !['busy', 'done'].includes(state) && <p className="error">{state}</p>}
+    </div>
+  )
+}
+
+function Message({ message, courseId }) {
+  const extra = message.extra || {}
   return (
     <div className={message.role === 'user' ? 'agent-msg mine' : 'agent-msg'}>
-      <div className="agent-bubble">
+      <div className={extra.error ? 'agent-bubble agent-error' : 'agent-bubble'}>
         <div className="agent-text">{message.text}</div>
-        {message.extra?.quiz && <Quiz quiz={message.extra.quiz} />}
+        {extra.quiz && <Quiz quiz={extra.quiz} />}
+        {extra.draft && <Draft draft={extra.draft} courseId={courseId} />}
         {message.extra?.link && <Link to={message.extra.link} className="btn sm secondary" style={{ marginTop: 8 }}>{t("Відкрити картки")}</Link>}
         {message.sources?.length > 0 && (
           <div className="agent-sources">
@@ -46,20 +70,32 @@ function Message({ message }) {
           </div>
         )}
       </div>
-      <span className="agent-time">{timeAgo(message.created_at)}</span>
+      <span className="agent-time">
+        {timeAgo(message.created_at)}
+        {extra.tools?.length > 0 && <> · {t("використано:")} {extra.tools.map((name) => t(name)).join(', ')}</>}
+        {extra.demo && <> · {t("демо-режим")}</>}
+      </span>
     </div>
   )
 }
 
-const SHORTCUTS = [
+const STUDENT_SHORTCUTS = [
   [t("Конспект цієї лекції"), t("Зроби конспект"), true],
   [t("Тест за матеріалом"), t("Перевір мене тестом"), true],
   [t("Зробити картки"), t("Зроби картки"), true],
   [t("Мої дедлайни"), t("Які в мене дедлайни?"), false],
   [t("Мої оцінки"), t("Яка в мене оцінка?"), false],
 ]
+const TEACHER_SHORTCUTS = [
+  [t("Хто відстає"), t("Хто з групи відстає і чому?"), false],
+  [t("Що не перевірено"), t("Які роботи ще не перевірені?"), false],
+  [t("Статистика лаб"), t("Покажи статистику по лабораторних"), false],
+  [t("Питання групи"), t("Які питання група ставить найчастіше?"), false],
+  [t("Тест для пари"), t("Склади тест за цією лекцією"), true],
+]
 
-export default function AgentDrawer({ courseId, materialId = null }) {
+export default function AgentDrawer({ courseId, materialId = null, teacher = false }) {
+  const SHORTCUTS = teacher ? TEACHER_SHORTCUTS : STUDENT_SHORTCUTS
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
@@ -108,10 +144,12 @@ export default function AgentDrawer({ courseId, materialId = null }) {
         {messages.length === 0 && (
           <div className="agent-empty">
             <p><b>{t("Чим допомогти?")}</b></p>
-            <p className="muted">{t("Спитайте про лекцію, попросіть конспект, тест або картки. Я також знаю ваші дедлайни й оцінки.")}</p>
+            <p className="muted">{teacher
+              ? t("Спитайте, хто відстає, що не перевірено, які питання ставить група, або попросіть тест чи чернетку оголошення. Відповідаю за матеріалами курсу, файлами й записами лекцій.")
+              : t("Спитайте про лекцію, попросіть конспект, тест або картки. Я шукаю у матеріалах, файлах і записах лекцій і знаю ваші дедлайни й оцінки.")}</p>
           </div>
         )}
-        {messages.map((message, index) => <Message key={index} message={message} />)}
+        {messages.map((message, index) => <Message key={index} message={message} courseId={courseId} />)}
         {busy && <div className="agent-msg"><div className="agent-bubble muted">{t("Думаю…")}</div></div>}
         <div ref={(end) => end?.scrollIntoView({ block: 'nearest' })} />
       </div>

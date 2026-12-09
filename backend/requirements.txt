@@ -5,3 +5,8 @@ python-multipart
 psycopg[binary]
 httpx
 pytest
+fastembed
+pypdf
+python-docx
+python-pptx
+python-dotenv

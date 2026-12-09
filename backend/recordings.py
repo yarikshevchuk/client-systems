@@ -100,8 +100,10 @@ def recording_summary(recording_id: int, user=Depends(current_user)):
     transcript = " ".join(item["text"] for item in recording["segments"])
     if not transcript.strip():
         raise HTTPException(400, "У записі немає розпізнаного тексту")
+    ai.check_limit(user)
+    text, demo = ai.make_summary(user, course["id"], recording["title"], transcript)
     ai.spend(user)
-    text, demo = ai.make_summary(recording["title"], transcript)
+    ai.log(user, course["id"], "summary")
     db.execute("update recordings set summary = %s where id = %s", (text, recording_id))
     return {"summary": text, "cached": False, "demo": demo}
 

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { Icon, ProgressBar } from './ui.jsx'
 import { t } from '../i18n.js'
+import { Quiz } from './AgentDrawer.jsx'
 
 export default function AiPanel({ material }) {
   const [usage, setUsage] = useState(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState(null)
   const [cards, setCards] = useState(null)
+  const [quiz, setQuiz] = useState(null)
   const [shared, setShared] = useState(false)
   const [error, setError] = useState('')
   const ai = material.ai
@@ -45,9 +47,16 @@ export default function AiPanel({ material }) {
 
       {material.kind === 'lecture' && (
         <div className="row wrap" style={{ marginTop: 14 }}>
+          {ai.ask_on && <button className="btn secondary" onClick={() => run(() => api(`/materials/${material.id}/quiz`, { method: 'POST' }), setQuiz)}><Icon name="help" size={16} />{t("Тест за лекцією")}</button>}
           {ai.flashcards_on
             ? <button className="btn secondary" onClick={() => run(() => api(`/materials/${material.id}/flashcards/generate`, { method: 'POST' }), setCards)}><Icon name="cards" size={16} />{t("Зробити картки")}</button>
             : <span className="muted small">{t("Викладач вимкнув картки для цього курсу.")}</span>}
+        </div>
+      )}
+      {quiz && (
+        <div className="ai-result">
+          <span className="badge accent">{t("Згенеровано AI")}</span> {quiz.demo && <span className="badge">{t("демо-режим")}</span>}
+          <Quiz key={JSON.stringify(quiz.quiz)} quiz={quiz.quiz} />
         </div>
       )}
       {cards && (

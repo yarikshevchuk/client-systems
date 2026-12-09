@@ -36,7 +36,9 @@ def client(template, monkeypatch):
     run_admin("create database vns_test template vns_template")
     monkeypatch.setenv("DATABASE_URL", BASE + "vns_test")
     monkeypatch.setattr(db, "UPLOADS", template)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("RAG_WARMUP", "0")
     from main import app
     with TestClient(app) as test_client:
         yield test_client

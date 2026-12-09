@@ -330,7 +330,7 @@ export default function Material({ user }) {
         )}
       </div>
       {editing && <MaterialForm material={material} onSaved={load} onClose={() => setEditing(false)} />}
-      <AgentDrawer courseId={material.course_id} materialId={material.id} />
+      <AgentDrawer courseId={material.course_id} materialId={material.id} teacher={material.can_manage} />
     </>
   )
 }

@@ -82,7 +82,7 @@ export default function Course({ user }) {
       {tab === 'grades' && <StudentGrades courseId={id} color={color} />}
       {tab === 'gradebook' && <Gradebook courseId={id} />}
       {tab === 'analytics' && <Analytics courseId={id} />}
-      <AgentDrawer courseId={data.course.id} />
+      <AgentDrawer courseId={data.course.id} teacher={data.can_manage} />
     </>
   )
 }

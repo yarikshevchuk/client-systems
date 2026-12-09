@@ -1,0 +1,91 @@
+import llm
+from test_api import course_id, get, login, material_id, talk
+
+
+def fake_gemini(replies):
+    calls = []
+
+    def call(system, contents, tools):
+        calls.append(contents)
+        return {"candidates": [{"content": {"role": "model", "parts": [replies.pop(0)]}}]}
+    return call, calls
+
+
+def test_rag_finds_text_in_attached_files(client):
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    slides = client.post(f"/api/courses/{cid}/ask", headers=student, json={"question": "Що таке амортизована складність?"}).json()
+    assert slides["found"] and any(s["title"] == "Лекція 1 — слайди.pptx, слайд 3" for s in slides["sources"])
+    assert "середня вартість" in slides["answer"]
+    handout = client.post(f"/api/courses/{cid}/ask", headers=student, json={"question": "Як працює алгоритм Дейкстри?"}).json()
+    assert handout["found"] and handout["sources"][0]["title"] == "Дейкстра — роздатка.docx"
+
+
+def test_teacher_questions_in_demo_mode(client):
+    teacher = login(client, "olena@vns.demo")
+    cid = course_id(client, teacher, "Алгоритми та структури даних")
+    assert talk(client, teacher, cid, "Хто з групи відстає?")["text"].startswith("Відстають")
+    unchecked = talk(client, teacher, cid, "Які роботи ще не перевірені?")
+    assert "quiz" not in unchecked["extra"] and ("Чекають на оцінку" in unchecked["text"] or "оцінено" in unchecked["text"])
+    assert talk(client, teacher, cid, "Яка середня оцінка за лаби?")["text"].startswith("Студентів у групі")
+
+
+def test_model_calls_tools(client, monkeypatch):
+    teacher = login(client, "olena@vns.demo")
+    cid = course_id(client, teacher, "Алгоритми та структури даних")
+    call, calls = fake_gemini([
+        {"functionCall": {"name": "students_at_risk", "args": {}}},
+        {"functionCall": {"name": "draft_announcement", "args": {"title": "Консультація", "body": "У п'ятницю о 10:00."}}},
+        {"text": "Відстає Іван. Чернетку оголошення підготував."},
+    ])
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(llm, "gemini_call", call)
+    reply = talk(client, teacher, cid, "Хто відстає? Напиши оголошення про консультацію")
+    assert reply["text"].startswith("Відстає Іван") and reply["extra"]["demo"] is False
+    assert reply["extra"]["tools"] == ["хто відстає", "чернетка оголошення"]
+    assert reply["extra"]["draft"] == {"title": "Консультація", "body": "У п'ятницю о 10:00."}
+    assert "functionResponse" in calls[1][-1]["parts"][0]
+
+
+def test_student_gets_sources_from_model_search(client, monkeypatch):
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    call, _ = fake_gemini([
+        {"functionCall": {"name": "search_materials", "args": {"query": "пошук у ширину"}}},
+        {"text": "BFS обходить граф рівнями за допомогою черги [1]."},
+    ])
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(llm, "gemini_call", call)
+    reply = talk(client, student, cid, "Що таке BFS?")
+    assert "[1]" in reply["text"] and reply["sources"] and reply["extra"]["tools"] == ["пошук у матеріалах"]
+
+
+def test_model_unavailable(client, monkeypatch):
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+
+    def broken(*args):
+        raise llm.Unavailable("timeout")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(llm, "post_json", broken)
+    used = get(client, student, "/api/ai/usage")["used"]
+    reply = talk(client, student, cid, "Що таке BFS?")
+    assert reply["text"].startswith("AI-помічник зараз недоступний") and reply["extra"]["unavailable"] is True
+    asked = client.post(f"/api/courses/{cid}/ask", headers=student, json={"question": "Що таке BFS?"})
+    assert asked.status_code == 503
+    assert get(client, student, "/api/ai/usage")["used"] == used
+
+
+def test_quiz_and_admin_ai(client):
+    student = login(client, "andrii@vns.demo")
+    admin = login(client, "admin@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    lecture = material_id(client, student, cid, "Лекція 3. Графи: BFS і DFS")
+    quiz = client.post(f"/api/materials/{lecture}/quiz", headers=student).json()
+    assert len(quiz["quiz"]) >= 2 and all(0 <= item["answer"] < len(item["options"]) for item in quiz["quiz"])
+    assert client.get("/api/admin/ai", headers=student).status_code == 403
+    overview = get(client, admin, "/api/admin/ai")
+    assert overview["provider"] == "demo" and overview["total"] >= 1 and overview["log"][0]["action"] == "quiz"
+    assert client.put("/api/admin/ai", headers=admin, json={"daily_limit": 0}).status_code == 400
+    assert client.put("/api/admin/ai", headers=admin, json={"daily_limit": 5}).json()["daily_limit"] == 5
+    assert get(client, student, "/api/ai/usage")["limit"] == 5

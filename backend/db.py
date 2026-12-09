@@ -216,6 +216,36 @@ create table if not exists ai_usage (
     count int not null default 0,
     primary key (user_id, day)
 );
+create table if not exists ai_sources (
+    course_id int not null references courses(id) on delete cascade,
+    source_key text not null,
+    fingerprint text not null,
+    primary key (course_id, source_key)
+);
+create table if not exists ai_chunks (
+    id serial primary key,
+    course_id int not null references courses(id) on delete cascade,
+    source_key text not null,
+    material_id int not null references materials(id) on delete cascade,
+    title text not null,
+    locator text not null default '',
+    text text not null,
+    embedding real[] not null
+);
+create index if not exists ai_chunks_course on ai_chunks (course_id);
+create table if not exists ai_log (
+    id serial primary key,
+    user_id int references users(id) on delete cascade,
+    course_id int references courses(id) on delete set null,
+    action text not null,
+    ok boolean not null,
+    demo boolean not null,
+    created_at timestamp not null
+);
+create table if not exists app_settings (
+    key text primary key,
+    value text not null
+);
 """
 
 

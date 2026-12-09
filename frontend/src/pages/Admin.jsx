@@ -44,6 +44,55 @@ function RegistryImport({ onDone }) {
   )
 }
 
+const ACTIONS = { agent: "AI-помічник", ask: "Питання", summary: "Конспект", quiz: "Тест", cards: "Картки" }
+
+function AiUsage() {
+  const [data, setData] = useState(null)
+  const [limit, setLimit] = useState('')
+  const [error, setError] = useState('')
+
+  const load = () => api('/admin/ai').then((result) => { setData(result); setLimit(result.daily_limit) })
+  useEffect(() => { load() }, [])
+
+  async function save(event) {
+    event.preventDefault()
+    setError('')
+    await api('/admin/ai', { method: 'PUT', body: { daily_limit: Number(limit) } }).then(setData).catch((err) => setError(err.message))
+  }
+
+  if (!data) return null
+  return (
+    <div className="card" style={{ marginTop: 24 }}>
+      <div className="card-title"><span className="icon-wrap"><Icon name="sparkle" size={16} /></span><h2>{t("AI: ліміт і журнал")}</h2></div>
+      <p className="muted small">
+        {t("Модель:")} <b>{data.provider === 'demo' ? t("демо-режим (ключ не задано)") : data.provider}</b> · {t("запитів сьогодні:")} {data.today} · {t("усього:")} {data.total} · {t("невдалих:")} {data.failed}
+      </p>
+      <form className="row" style={{ marginTop: 12 }} onSubmit={save}>
+        <span className="label">{t("Денний ліміт на користувача")}</span>
+        <input className="input" type="number" min="1" max="1000" value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 110 }} />
+        <button className="btn secondary" type="submit">{t("Зберегти")}</button>
+      </form>
+      {error && <p className="error">{error}</p>}
+      <div className="table-wrap" style={{ marginTop: 14 }}>
+        <table>
+          <thead><tr><th>{t("Коли")}</th><th>{t("Хто")}</th><th>{t("Курс")}</th><th>{t("Дія")}</th><th>{t("Результат")}</th></tr></thead>
+          <tbody>
+            {data.log.map((row) => (
+              <tr key={row.id}>
+                <td className="muted">{timeAgo(row.created_at)}</td>
+                <td>{row.user_name}</td>
+                <td className="muted">{row.course || '—'}</td>
+                <td>{t(ACTIONS[row.action] || row.action)}</td>
+                <td>{row.ok ? <span className="badge">{row.demo ? t("демо") : t("модель")}</span> : <span className="badge warn">{t("недоступно")}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function NewPassword({ result, onClose }) {
   return (
     <Modal title={t("Новий пароль")} onClose={onClose}>
@@ -101,6 +150,7 @@ export default function Admin({ user }) {
         ))}
       </div>
       <RegistryImport onDone={load} />
+      <AiUsage />
       <div className="card" style={{ marginTop: 24 }}>
         <div className="card-title"><h2>{t("Користувачі")}</h2></div>
         <div className="table-wrap">

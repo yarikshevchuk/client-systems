@@ -12,6 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends nginx tzdata &&
 WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Модель пошуку за змістом (RAG) кладемо в образ, щоб сервер не завантажував її при старті
+ENV FASTEMBED_CACHE_PATH=/app/.models
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir='/app/.models')"
 COPY backend/ .
 COPY --from=frontend /frontend/dist /usr/share/nginx/html
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

@@ -96,6 +96,57 @@ def write_file(text):
     return stored
 
 
+SLIDES = [
+    ("Складність алгоритмів", "Як оцінити, наскільки швидкий алгоритм, не запускаючи його."),
+    ("Класи складності", "O(1) — стала, O(log n) — логарифмічна, O(n) — лінійна, O(n log n) — сортування злиттям, "
+                         "O(n^2) — квадратична, O(2^n) — експоненційна. Різниця між ними зростає з n."),
+    ("Амортизована складність", "Амортизована складність — середня вартість однієї операції в довгій серії. "
+                                "Динамічний масив подвоює місткість, коли заповнюється: одне розширення коштує O(n), "
+                                "але в середньому додавання елемента коштує O(1)."),
+    ("Основна теорема (Master theorem)", "Для рекурентності T(n) = a·T(n/b) + O(n^d): якщо d > log_b a, то O(n^d); "
+                                        "якщо d = log_b a, то O(n^d log n); інакше O(n^(log_b a)). "
+                                        "Сортування злиттям: a = 2, b = 2, d = 1, тому O(n log n)."),
+]
+HANDOUT = [
+    "Додатковий матеріал до лекції 3: алгоритм Дейкстри",
+    "Алгоритм Дейкстри шукає найкоротші шляхи від однієї вершини до всіх інших у графі з невід'ємними вагами ребер.",
+    "На кожному кроці береться вершина з найменшою відомою відстанню, і через неї оновлюються відстані до сусідів "
+    "(релаксація ребер). Для вибору мінімуму використовують пріоритетну чергу (купу).",
+    "Складність з бінарною купою — O((V + E) log V). Для графів з від'ємними вагами Дейкстра не підходить: "
+    "тоді використовують алгоритм Беллмана — Форда.",
+]
+
+
+def write_bytes(data):
+    db.UPLOADS.mkdir(exist_ok=True)
+    stored = uuid.uuid4().hex
+    (db.UPLOADS / stored).write_bytes(data)
+    return stored
+
+
+def slides_pptx():
+    from pptx import Presentation
+    deck = Presentation()
+    for title, body in SLIDES:
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide.shapes.title.text = title
+        slide.placeholders[1].text = body
+    buffer = io.BytesIO()
+    deck.save(buffer)
+    return buffer.getvalue()
+
+
+def handout_docx():
+    from docx import Document
+    document = Document()
+    document.add_heading(HANDOUT[0], level=1)
+    for paragraph in HANDOUT[1:]:
+        document.add_paragraph(paragraph)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
 def silence_wav(seconds):
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as audio:
@@ -207,10 +258,11 @@ def seed():
     material(t9, "Лекція 1. TCP", "lecture", TCP)
     material(t9, "Лабораторна 1. Рукостискання TCP", "lab", LAB_NET, deadline(6), 10)
 
-    stored = write_file("Слайди лекції 1: складність алгоритмів.")
-    db.insert(
-        "insert into attachments (material_id, filename, stored_name, size, uploaded_at) values (%s, %s, %s, %s, %s)",
-        (lecture1, "lecture1_slides.pdf", stored, 48 * 1024, at(-39)))
+    for material_id, filename, data, days in ((lecture1, "Лекція 1 — слайди.pptx", slides_pptx(), -39),
+                                              (lecture3, "Дейкстра — роздатка.docx", handout_docx(), -6)):
+        db.insert(
+            "insert into attachments (material_id, filename, stored_name, size, uploaded_at) values (%s, %s, %s, %s, %s)",
+            (material_id, filename, write_bytes(data), len(data), at(days)))
 
     stored_audio = uuid.uuid4().hex
     (db.UPLOADS / stored_audio).write_bytes(silence_wav(75))

@@ -7,7 +7,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+import ai
 import db
+import llm
 from auth import admin_only, hash_password
 
 router = APIRouter(prefix="/api/admin")
@@ -85,3 +87,32 @@ def reset_password(user_id: int, user=Depends(admin_only)):
     password = secrets.token_urlsafe(6)
     db.execute("update users set password_hash = %s where id = %s", (hash_password(password), user_id))
     return {**target, "password": password}
+
+
+class AiLimitIn(BaseModel):
+    daily_limit: int
+
+
+@router.get("/ai")
+def ai_overview(user=Depends(admin_only)):
+    return {
+        "daily_limit": ai.daily_limit(),
+        "provider": llm.provider() or "demo",
+        "today": db.one("select count(*) as n from ai_log where created_at >= current_date")["n"],
+        "total": db.one("select count(*) as n from ai_log")["n"],
+        "failed": db.one("select count(*) as n from ai_log where not ok")["n"],
+        "by_action": db.select("select action, count(*) as n from ai_log group by action order by n desc"),
+        "log": db.select(
+            "select l.id, l.action, l.ok, l.demo, l.created_at, u.name as user_name, u.role, c.title as course "
+            "from ai_log l left join users u on u.id = l.user_id left join courses c on c.id = l.course_id "
+            "order by l.id desc limit 50"),
+    }
+
+
+@router.put("/ai")
+def set_ai_limit(body: AiLimitIn, user=Depends(admin_only)):
+    if not 1 <= body.daily_limit <= 1000:
+        raise HTTPException(400, "Ліміт має бути від 1 до 1000 запитів на день")
+    db.execute("insert into app_settings (key, value) values ('ai_daily_limit', %s) "
+               "on conflict (key) do update set value = excluded.value", (str(body.daily_limit),))
+    return ai_overview(user)
