@@ -66,7 +66,7 @@ npm run dev
 export ANTHROPIC_API_KEY=...        # ключ не комітити
 export AI_MODEL=claude-sonnet-5-5   # необов'язково
 export GEMINI_API_KEY=...           # або безкоштовний ключ Google AI Studio (GEMINI_MODEL, за замовчуванням gemini-2.5-flash)
-export OPENROUTER_API_KEY=...       # або ключ OpenRouter (OPENROUTER_MODEL, за замовчуванням безкоштовна nvidia/nemotron-3-ultra-550b-a55b:free)
+export OPENROUTER_API_KEY=...       # або ключ OpenRouter (OPENROUTER_MODEL, за замовчуванням anthropic/claude-haiku-5.5, ≈ 0,1 цента за повідомлення)
 export AI_DAILY_LIMIT=30            # запитів на користувача за добу (адмін може змінити в «Адмінці»)
 ```
 

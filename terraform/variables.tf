@@ -166,7 +166,7 @@ variable "openrouter_api_key" {
 }
 
 variable "openrouter_model" {
-  description = "OpenRouter model id; models ending in :free cost nothing but are slower and rate-limited"
+  description = "OpenRouter model id (paid, about $0.001 per agent message); models ending in :free cost nothing but are slower and rate-limited"
   type        = string
-  default     = "nvidia/nemotron-3-ultra-550b-a55b:free"
+  default     = "anthropic/claude-haiku-5.5"
 }

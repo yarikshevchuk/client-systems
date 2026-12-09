@@ -68,7 +68,7 @@ def gemini_call(system, contents, tools):
 
 
 def openrouter_call(messages, tools):
-    payload = {"model": os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"), "messages": messages,
+    payload = {"model": os.environ.get("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5"), "messages": messages,
                "max_tokens": 1500}
     if tools:
         payload["tools"] = [{"type": "function", "function": {
