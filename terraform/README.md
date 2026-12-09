@@ -245,6 +245,7 @@ The load balancer's forwarding rules cost about $18 a month, plus a small charge
 | `backup_retention_days` | `30` | Backup lifetime |
 | `db_password` / `app_secret` | – | Postgres password, backend JWT secret |
 | `anthropic_api_key` / `gemini_api_key` | `""` | Optional AI keys |
+| `openrouter_api_key` / `openrouter_model` | `""` / `anthropic/claude-haiku-5.5` | Optional OpenRouter key and model (used if no Anthropic or Gemini key) |
 
 ## Security notes
 
