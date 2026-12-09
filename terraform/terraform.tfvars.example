@@ -1,7 +1,6 @@
 project_id = "my-gcp-project"
 
-domain            = "example.com"
-letsencrypt_email = "me@example.com"
+domain = "example.com"
 
 db_password = "change-me"
 app_secret  = "change-me-to-a-long-random-string-32-chars"
@@ -17,3 +16,9 @@ anthropic_api_key  = ""
 gemini_api_key     = ""
 openrouter_api_key = ""
 # openrouter_model = "anthropic/claude-haiku-5.5"
+
+# Optional: keep more app VMs running during exam sessions (cron: min hour day month weekday)
+# scaling_schedules = {
+#   winter-exams = { schedule = "0 8 * 1 1-6", duration_hours = 12, min_size = 3 }
+#   summer-exams = { schedule = "0 8 * 6 1-6", duration_hours = 12, min_size = 3 }
+# }

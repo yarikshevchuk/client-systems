@@ -3,6 +3,7 @@ import time
 import pytest
 
 import ai
+import db
 from live import hub
 
 
@@ -414,6 +415,24 @@ def test_live_events(client):
     with pytest.raises(Exception):
         with client.websocket_connect("/ws?token=bad"):
             pass
+
+
+def test_live_events_from_another_instance(client):
+    student = login(client, "andrii@vns.demo")
+    me = get(client, student, "/api/me")["id"]
+    with client.websocket_connect(f"/ws?token={student['Authorization'].split()[1]}") as socket:
+        wait_connected(me)
+        # Another app instance writes the event and notifies through Postgres
+        db.execute(
+            "with e as (insert into live_events (user_ids, event) values (%s, '{\"type\": \"ping\"}') returning id) "
+            "select pg_notify('live', id::text) from e",
+            ([me],),
+        )
+        assert socket.receive_json() == {"type": "ping"}
+
+
+def test_health(client):
+    assert client.get("/api/health").json() == {"ok": True}
 
 
 def wav(seconds=2):

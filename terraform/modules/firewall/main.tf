@@ -1,20 +1,9 @@
-resource "google_compute_firewall" "web_to_lb" {
-  name          = "${var.name}-allow-web"
-  network       = var.vpc_name
-  source_ranges = ["0.0.0.0/0"]
-  target_tags   = ["lb"]
-
-  allow {
-    protocol = "tcp"
-    ports    = ["80", "443"]
-  }
-}
-
+# Google's load balancer and health checkers reach the app VMs from these ranges
 resource "google_compute_firewall" "lb_to_app" {
-  name        = "${var.name}-allow-lb-to-app"
-  network     = var.vpc_name
-  source_tags = ["lb"]
-  target_tags = ["app"]
+  name          = "${var.name}-allow-lb-to-app"
+  network       = var.vpc_name
+  source_ranges = ["130.211.0.0/22", "35.191.0.0/16"]
+  target_tags   = ["app"]
 
   allow {
     protocol = "tcp"
@@ -22,16 +11,15 @@ resource "google_compute_firewall" "lb_to_app" {
   }
 }
 
-# Pipeline deploys over SSH
-resource "google_compute_firewall" "gitlab_to_app" {
-  name        = "${var.name}-allow-gitlab-to-app"
+resource "google_compute_firewall" "app_to_db" {
+  name        = "${var.name}-allow-app-to-db"
   network     = var.vpc_name
-  source_tags = ["gitlab"]
-  target_tags = ["app"]
+  source_tags = ["app"]
+  target_tags = ["db"]
 
   allow {
     protocol = "tcp"
-    ports    = ["22"]
+    ports    = ["5432"]
   }
 }
 

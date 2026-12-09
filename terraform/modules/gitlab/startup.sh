@@ -58,13 +58,6 @@ add_var() {
 add_var IMAGE '${image}' false
 add_var DOCKERHUB_USER '${dockerhub_user}' false
 add_var DOCKERHUB_TOKEN '${dockerhub_token}' true
-add_var DEPLOY_HOST '${app_ip}' false
-
-cat > /root/deploy_key <<'KEY'
-${deploy_private_key}
-KEY
-curl -sf -H "$AUTH" -d key=DEPLOY_SSH_KEY -d variable_type=file --data-urlencode "value@/root/deploy_key" $API/projects/$PROJECT_ID/variables > /dev/null
-rm /root/deploy_key
 
 # Runner with shell executor
 curl -fsSL https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh | bash

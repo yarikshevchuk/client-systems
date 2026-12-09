@@ -65,13 +65,7 @@ variable "dockerhub_token" {
   sensitive   = true
 }
 
-variable "app_ip" {
-  description = "Private IP of the app VM"
+variable "app_service_account" {
+  description = "Service account the app VMs run as"
   type        = string
-}
-
-variable "deploy_private_key" {
-  description = "SSH key used to deploy to the app VM"
-  type        = string
-  sensitive   = true
 }

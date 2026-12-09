@@ -132,7 +132,9 @@ def course_sources(course_id):
 
 
 def ensure_index(course_id):
-    with _index_lock:
+    # The advisory lock keeps app instances from indexing the same course at once
+    with _index_lock, db.connect() as conn:
+        conn.execute("select pg_advisory_lock(2, %s)", (course_id,))
         sources = course_sources(course_id)
         indexed = {row["source_key"]: row["fingerprint"] for row in db.select(
             "select source_key, fingerprint from ai_sources where course_id = %s", (course_id,))}

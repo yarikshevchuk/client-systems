@@ -37,15 +37,27 @@ import submissions
 
 @asynccontextmanager
 async def lifespan(app):
-    db.init()
-    if not db.one("select id from users limit 1"):
-        seed.seed()
+    # Several app instances may start at once: let one create the schema and seed
+    with db.connect() as conn:
+        conn.execute("select pg_advisory_lock(1)")
+        db.init()
+        if not db.one("select id from users limit 1"):
+            seed.seed()
+    await live.hub.start()
     if os.environ.get("RAG_WARMUP", "1") == "1":
         threading.Thread(target=rag.warm_up, daemon=True).start()
     yield
+    await live.hub.stop()
 
 
 app = FastAPI(title="VNS", lifespan=lifespan)
+
+
+# Load balancer health check
+@app.get("/api/health")
+def health():
+    db.one("select 1")
+    return {"ok": True}
 
 
 @app.get("/")

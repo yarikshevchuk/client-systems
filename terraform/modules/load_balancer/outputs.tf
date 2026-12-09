@@ -1,3 +1,3 @@
 output "public_ip" {
-  value = google_compute_address.lb.address
+  value = google_compute_global_address.lb.address
 }
