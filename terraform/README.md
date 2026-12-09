@@ -59,7 +59,7 @@ Free trial accounts have a fixed vCPU quota that can't be raised. Check **IAM & 
 2. On the GitLab VM, `sync-github` (cron, every 2 min) fetches GitHub `main` and pushes it to the GitLab project. Pull mirroring is a paid GitLab feature, so this script replaces it.
 3. The push starts the pipeline from [`.gitlab-ci.yml`](../.gitlab-ci.yml):
    - **build**: `docker build` with the root [`Dockerfile`](../Dockerfile), push `<user>/vns:<commit>` and `:latest` to Docker Hub.
-   - **deploy** (manual: press "Deploy" on the pipeline in GitLab): tags the commit's image as `:stable`, then runs `gcloud compute instance-groups managed rolling-action replace vns-app`. The group creates one new VM (which pulls `:stable`), waits until it is healthy, then deletes an old one, and repeats. Capacity never drops. The job waits until the group is stable.
+   - **deploy** (runs automatically after a successful build): tags the commit's image as `:stable`, then runs `gcloud compute instance-groups managed rolling-action replace vns-app`. The group creates one new VM (which pulls `:stable`), waits until it is healthy, then deletes an old one, and repeats. Capacity never drops. The job waits until the group is stable.
 
 App VMs always run `:stable`, so VMs the autoscaler adds between a build and its deploy still run the deployed version, not the newly built one.
 
