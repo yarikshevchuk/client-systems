@@ -59,7 +59,7 @@ Free trial accounts have a fixed vCPU quota that can't be raised. Check **IAM & 
 2. On the GitLab VM, `sync-github` (cron, every 2 min) fetches GitHub `main` and pushes it to the GitLab project. Pull mirroring is a paid GitLab feature, so this script replaces it.
 3. The push starts the pipeline from [`.gitlab-ci.yml`](../.gitlab-ci.yml):
    - **build**: `docker build` with the root [`Dockerfile`](../Dockerfile), push `<user>/vns:<commit>` and `:latest` to Docker Hub.
-   - **deploy** (manual: press "Deploy" on the pipeline in GitLab): tags the commit's image as `:stable`, then runs `gcloud compute instance-groups managed rolling-action replace vns-app`. The group creates one new VM (which pulls `:stable`), waits until it is healthy, then deletes an old one, and repeats. Capacity never drops. The job waits until the group is stable.
+   - **deploy** (runs automatically after a successful build): tags the commit's image as `:stable`, then runs `gcloud compute instance-groups managed rolling-action replace vns-app`. The group creates one new VM (which pulls `:stable`), waits until it is healthy, then deletes an old one, and repeats. Capacity never drops. The job waits until the group is stable.
 
 App VMs always run `:stable`, so VMs the autoscaler adds between a build and its deploy still run the deployed version, not the newly built one.
 
@@ -114,7 +114,9 @@ All VMs use Debian 12, run in `us-central1-a` in the private subnet, and have no
 
 The backend creates its tables on start. When several VMs start at once, a Postgres advisory lock lets only one of them create the schema and seed demo data. Each VM then warms up RAG search; another advisory lock (per course) makes sure only one VM at a time indexes a course's materials.
 
-**DB** (every boot, safe to re-run): installs Docker, runs `postgres:16` with `max_connections=300` (every app VM opens its own connections), and installs `/usr/local/bin/backup-db` with a daily cron job.
+**DB** (every boot, safe to re-run): installs Docker, runs `pgvector/pgvector:0.8.7-pg16-trixie` (Postgres 16 + pgvector) with `max_connections=300` (every app VM opens its own connections), and installs `/usr/local/bin/backup-db` with a daily cron job.
+
+Terraform ignores later edits to the DB script: applying one would recreate the VM and delete the database with it. To change the script, see [Changing the DB VM script](#changing-the-db-vm-script).
 
 **GitLab** (first boot only, about 15 min). GitLab's service starts only after boot finishes, so the startup script hands the setup to a separate `gitlab-bootstrap` unit and exits. Running it inside the startup script would deadlock.
 1. Installs Docker, GitLab CE (`http://localhost:8080`) and GitLab Runner.
@@ -188,6 +190,19 @@ For a project created before the instance group existed. `terraform apply` delet
 
 5. Wait for the new certificate (see [Domain and HTTPS](#domain-and-https)).
 6. Optional: delete the unused `DEPLOY_HOST` and `DEPLOY_SSH_KEY` variables in GitLab (project → Settings → CI/CD → Variables).
+
+### Changing the DB VM script
+
+After editing `modules/database/startup.sh`, push it to the running VM and run it. The VM and its data stay; only the Postgres container restarts, which takes a few seconds:
+
+```bash
+sudo backup-db                                    # on vns-db first, just in case
+terraform apply -refresh-only                     # stores the new script in the db_startup_script output
+terraform output -raw db_startup_script > /tmp/db-startup.sh
+gcloud compute instances add-metadata vns-db --zone us-central1-a --metadata-from-file startup-script=/tmp/db-startup.sh
+rm /tmp/db-startup.sh
+gcloud compute ssh vns-db --zone us-central1-a --tunnel-through-iap -- sudo google_metadata_script_runner startup
+```
 
 ### Terraform state
 

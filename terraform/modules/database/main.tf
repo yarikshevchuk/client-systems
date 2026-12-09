@@ -1,3 +1,10 @@
+locals {
+  startup_script = templatefile("${path.module}/startup.sh", {
+    bucket      = var.backup_bucket
+    db_password = var.db_password
+  })
+}
+
 resource "google_service_account" "db" {
   account_id   = "${var.name}-db"
   display_name = "DB VM"
@@ -40,8 +47,11 @@ resource "google_compute_instance" "db" {
     scopes = ["cloud-platform"]
   }
 
-  metadata_startup_script = templatefile("${path.module}/startup.sh", {
-    bucket      = var.backup_bucket
-    db_password = var.db_password
-  })
+  metadata_startup_script = local.startup_script
+
+  # A changed script would recreate the VM and delete the database with it.
+  # Push script changes with gcloud instead (README, "Changing the DB VM script").
+  lifecycle {
+    ignore_changes = [metadata_startup_script]
+  }
 }

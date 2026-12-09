@@ -23,8 +23,8 @@ build:
 
 deploy:
   stage: deploy
-  # Деплой не автоматичний: після збірки DevOps натискає «Deploy» у пайплайні GitLab
-  when: manual
+  # One deploy at a time: a newer pipeline waits until the previous rolling replace ends
+  resource_group: production
   script:
     # App VMs run :stable, so only deployed builds reach them (also VMs the autoscaler adds later)
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
