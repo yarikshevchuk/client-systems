@@ -214,3 +214,12 @@ def warm_up():
 def cited_sources(chunks, answer):
     numbers = sorted({int(n) for n in re.findall(r"\[(\d+)\]", answer or "") if 0 < int(n) <= len(chunks)})
     return source_list([chunks[n - 1] for n in numbers] if numbers else chunks[:1])
+
+
+def best_sentences(text, query, count=3):
+    parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+|\n+", text) if len(part.strip()) > 15]
+    if len(parts) <= count:
+        return " ".join(parts)
+    scores = embed(parts) @ embed([query])[0]
+    top = set(np.argsort(-scores)[:count])
+    return " ".join(part for index, part in enumerate(parts) if index in top)

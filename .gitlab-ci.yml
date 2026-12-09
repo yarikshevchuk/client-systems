@@ -18,6 +18,8 @@ build:
 
 deploy:
   stage: deploy
+  # Деплой не автоматичний: після збірки DevOps натискає «Deploy» у пайплайні GitLab
+  when: manual
   script:
     - chmod 600 "$DEPLOY_SSH_KEY"
     - ssh -i "$DEPLOY_SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null deploy@$DEPLOY_HOST "sudo /usr/local/bin/deploy-app $CI_COMMIT_SHORT_SHA"

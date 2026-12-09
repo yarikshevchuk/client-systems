@@ -189,9 +189,9 @@ def answer_question(user, course_id, question, material_id=None):
     text = ask_model(user, course_id, "ask", system, f"Fragments:\n{context}\n\nQuestion: {question}")
     demo = text is None
     if demo:
-        text = chunks[0]["text"]
+        text = rag.best_sentences(chunks[0]["text"], question)
         if graded:
-            text = "Це оцінювана робота, тому я не даю готового розв'язку. Підказки: " + " ".join(sentences(text)[:2])
+            text = "Це оцінювана робота, тому я не даю готового розв'язку. Підказки: " + rag.best_sentences(chunks[0]["text"], question, 2)
     found = bool(text.strip()) and NOT_FOUND not in text
     spend(user)
     log(user, course_id, "ask")

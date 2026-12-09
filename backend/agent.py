@@ -261,8 +261,8 @@ def demo_answer(session, text, message):
     if not isinstance(found, list):
         return ai.NOT_FOUND
     if session.extra.get("graded"):
-        return "Це оцінювана робота, тому я не даю готового розв'язку. Підказки: " + " ".join(ai.sentences(found[0]["text"])[:2])
-    return found[0]["text"]
+        return "Це оцінювана робота, тому я не даю готового розв'язку. Підказки: " + rag.best_sentences(found[0]["text"], message, 2)
+    return rag.best_sentences(found[0]["text"], message)
 
 
 def run_agent(session, message):

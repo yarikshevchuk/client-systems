@@ -28,8 +28,10 @@ Domain ──► Cloud DNS zone ──► A records ──► LB static IP
 2. On the GitLab VM, `sync-github` (cron, every 2 min) fetches GitHub `main` and pushes it to the GitLab project. Pull mirroring is a paid GitLab feature, so this script replaces it.
 3. The push starts the pipeline from [`.gitlab-ci.yml`](../.gitlab-ci.yml):
    - **build**: `docker build` with the root [`Dockerfile`](../Dockerfile), push `<user>/vns:<commit>` and `:latest` to Docker Hub.
-   - **deploy**: SSH to the app VM as `deploy` and run `sudo /usr/local/bin/deploy-app <commit>`.
+   - **deploy** (manual: press "Deploy" on the pipeline in GitLab): SSH to the app VM as `deploy` and run `sudo /usr/local/bin/deploy-app <commit>`.
 4. `deploy-app` pulls that image tag and restarts the app container.
+
+Since 2026-12-09 the deploy job is manual (`when: manual`): a push to `main` builds and pushes the image, and DevOps starts the deploy from the pipeline page when ready.
 
 ## Layout
 
