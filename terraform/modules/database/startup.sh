@@ -20,7 +20,7 @@ cd /opt/db
 cat > compose.yml <<'CONF'
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:0.8.7-pg16-trixie
     restart: always
     command: postgres -c max_connections=300
     environment:

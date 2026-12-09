@@ -12,7 +12,7 @@
 |---|---|---|
 | [`backend/`](backend) | API, чат у реальному часі (WebSocket), AI | Python, FastAPI, PostgreSQL (`psycopg`) |
 | [`frontend/`](frontend) | екрани | React, Vite, React Router, звичайний CSS (власні компоненти) |
-| [`docker-compose.yml`](docker-compose.yml) | база даних | PostgreSQL 16, порт 5440 |
+| [`docker-compose.yml`](docker-compose.yml) | база даних | PostgreSQL 16 з розширенням pgvector (образ `pgvector/pgvector:0.8.7-pg16-trixie`), порт 5440 |
 
 ## Запуск
 

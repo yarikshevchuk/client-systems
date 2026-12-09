@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:0.8.7-pg16-trixie
     container_name: vns-postgres
     environment:
       POSTGRES_USER: vns

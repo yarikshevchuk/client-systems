@@ -149,11 +149,13 @@ def ensure_index(course_id):
             vectors = embed([source["title"] + "\n" + chunk for _, chunk in rows]) if rows else []
             db.execute("delete from ai_chunks where course_id = %s and source_key = %s", (course_id, source["key"]))
             for (locator, chunk), vector in zip(rows, vectors):
-                db.execute(
+                chunk_id = db.insert(
                     "insert into ai_chunks (course_id, source_key, material_id, title, locator, text, embedding) "
                     "values (%s, %s, %s, %s, %s, %s, %s)",
                     (course_id, source["key"], source["material"]["id"], source["title"], locator, chunk,
                      vector.tolist()))
+                if db.pgvector:
+                    db.execute("update ai_chunks set embedding_v = %s::vector where id = %s", (as_vector(vector), chunk_id))
             db.execute(
                 "insert into ai_sources (course_id, source_key, fingerprint) values (%s, %s, %s) "
                 "on conflict (course_id, source_key) do update set fingerprint = excluded.fingerprint",
@@ -168,15 +170,29 @@ def keywords(text):
     return {word for word in re.findall(r"\w+", text.lower()) if len(word) >= 3 and word not in STOP_WORDS}
 
 
+def as_vector(vector):
+    return "[" + ",".join(f"{value:.6f}" for value in vector) + "]"
+
+
+COLUMNS = ("c.id, c.material_id, c.title, c.locator, c.text, m.title as material_title, m.kind, m.max_points "
+           "from ai_chunks c join materials m on m.id = c.material_id where c.course_id = %s")
+
+
+def candidates(course_id, question_vector):
+    if db.pgvector:
+        rows = db.select(f"select 1 - (c.embedding_v <=> %s::vector) as similarity, {COLUMNS} "
+                         "order by c.embedding_v <=> %s::vector limit 30",
+                         (as_vector(question_vector), course_id, as_vector(question_vector)))
+        return rows, np.array([row["similarity"] for row in rows], dtype=np.float32)
+    rows = db.select(f"select c.embedding, {COLUMNS}", (course_id,))
+    return rows, np.array([row["embedding"] for row in rows], dtype=np.float32).reshape(len(rows), -1) @ question_vector
+
+
 def search(course_id, query, limit=5, material_id=None):
     ensure_index(course_id)
-    rows = db.select(
-        "select c.id, c.material_id, c.title, c.locator, c.text, c.embedding, m.title as material_title, m.kind, "
-        "m.max_points from ai_chunks c join materials m on m.id = c.material_id where c.course_id = %s",
-        (course_id,))
+    rows, scores = candidates(course_id, embed([query])[0])
     if not rows:
         return []
-    scores = np.array([row["embedding"] for row in rows], dtype=np.float32) @ embed([query])[0]
     asked = keywords(query)
     scores += np.array([min(0.2, 0.1 * len(asked & keywords(row["title"] + " " + row["text"]))) for row in rows],
                        dtype=np.float32)
@@ -187,7 +203,8 @@ def search(course_id, query, limit=5, material_id=None):
         if scores[index] < MIN_SCORE:
             break
         row = dict(rows[index])
-        row.pop("embedding")
+        row.pop("embedding", None)
+        row.pop("similarity", None)
         row["score"] = round(float(scores[index]), 3)
         row["graded"] = row["kind"] == "lab" and row["max_points"] > 0
         found.append(row)

@@ -263,10 +263,28 @@ def connect():
     return psycopg.connect(url(), row_factory=dict_row, autocommit=True)
 
 
+PGVECTOR_SCHEMA = """
+create extension if not exists vector;
+alter table ai_chunks add column if not exists embedding_v vector(384);
+update ai_chunks set embedding_v = embedding::vector(384) where embedding_v is null;
+create index if not exists ai_chunks_hnsw on ai_chunks using hnsw (embedding_v vector_cosine_ops);
+"""
+
+pgvector = False
+
+
 def init():
+    global pgvector
     UPLOADS.mkdir(exist_ok=True)
     with connect() as conn:
         conn.execute(SCHEMA)
+    try:
+        with connect() as conn:
+            conn.execute(PGVECTOR_SCHEMA)
+        pgvector = True
+    except psycopg.Error as error:
+        pgvector = False
+        print("pgvector is not available, RAG search runs in Python:", error, flush=True)
 
 
 def select(sql, args=()):

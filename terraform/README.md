@@ -65,6 +65,8 @@ App VMs always run `:stable`, so VMs the autoscaler adds between a build and its
 
 The GitLab VM runs as the `vns-gitlab` service account, which may manage Compute Engine instances and act as the app VMs' service account. That is all the pipeline needs; there are no SSH keys.
 
+The database VM runs Postgres from `pgvector/pgvector:0.8.7-pg16-trixie` (PostgreSQL 16 with the pgvector extension for RAG search, `modules/database/startup.sh`). It is built on the same Debian 13 / glibc 2.41 as `postgres:16`, so existing data and text indexes stay valid; if Postgres logs a "collation version mismatch" warning after the switch, run `REINDEX DATABASE vns;` and `ALTER DATABASE vns REFRESH COLLATION VERSION;`. The backend creates the extension and the HNSW index itself on start; without the extension RAG search falls back to Python.
+
 ## Layout
 
 | Path | What it creates |

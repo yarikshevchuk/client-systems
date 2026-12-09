@@ -120,3 +120,18 @@ def test_save_answer_to_notes(client):
     assert get(client, student, f"/api/materials/{lecture}")["note"].endswith("\n\nПерший конспект\n\nДруга відповідь")
     other = login(client, "yulia@vns.demo")
     assert client.post(f"/api/materials/{lecture}/note/append", headers=other, json={"text": "x"}).status_code == 403
+
+
+def test_search_same_with_and_without_pgvector(client, monkeypatch):
+    import db
+    import rag
+    student = login(client, "andrii@vns.demo")
+    cid = course_id(client, student, "Алгоритми та структури даних")
+    assert db.pgvector is True
+    with_index = [row["id"] for row in rag.search(cid, "Що таке амортизована складність?")]
+    monkeypatch.setattr(db, "pgvector", False)
+    in_python = [row["id"] for row in rag.search(cid, "Що таке амортизована складність?")]
+    assert with_index and with_index[0] == in_python[0]
+    plan = db.select("explain select id from ai_chunks order by embedding_v <=> (select embedding_v from ai_chunks limit 1) limit 5")
+    assert db.one("select count(*) as n from ai_chunks where embedding_v is null")["n"] == 0
+    assert db.one("select indexname from pg_indexes where indexname = 'ai_chunks_hnsw'") and plan
