@@ -181,7 +181,7 @@ RAG (retrieval-augmented generation) — модель відповідає не 
 ## 10. Розгортання
 
 GitHub `main` → GitLab (синхронізація кожні 2 хв) → **build**: Docker-образ (фронтенд + бекенд + модель пошуку)
-у Docker Hub → **deploy вручну**: кнопка «Deploy» у пайплайні GitLab викатує образ на сервер застосунку в Google
+у Docker Hub → **deploy вручну**: кнопка «Deploy» у пайплайні GitLab викатує образ на групу серверів застосунку з автомасштабуванням у Google
 Cloud. Інфраструктура (мережа, балансувальник з HTTPS, сервер, бекапи БД, GitLab) — у [`terraform/`](../terraform/README.md).
 
 ## 11. Демо-дані
